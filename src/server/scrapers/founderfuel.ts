@@ -6,21 +6,24 @@ const PAGE_URL = `${BASE_URL}/founderfuel`;
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-// a react app of Real Ventures', the accelerator's page drawn in the browser
-// from records baked into the page's own script: every company that went
-// through FounderFuel, with its site, its status ("active", "acquired",
-// "shutdown"), its stage ("seed", "ma", "public"), its cohort ("2012-spring")
-// and its sectors, and a line saying how it stands ("Acquired by Unity
-// Technologies, March 2014"). the script is found through the app's entry
-// module, whose file names carry a build hash, and the records are the
-// objects in it that have a cohort and a status. an acquired company is an
-// exit, its buyer kept when the line names one, as is one whose stage says
-// "ma" or "public"; a company shut down folded rather than exited, and keeps
-// the word only.
+// Real Ventures' site, a react app rebuilt as next.js on 2026-11-29: the
+// accelerator's page draws its alumni in the browser from records baked into
+// one of the page's script chunks — every company that went through
+// FounderFuel, with its site, its status ("active", "acquired", "shutdown"),
+// its stage ("seed", "ma", "public"), its cohort ("2012-spring") and its
+// sectors, and a line saying how it stands ("Acquired by Unity Technologies,
+// March 2014"). the chunks' names carry a build hash, so the page's own are
+// read in turn until one holds the records, the objects that have a cohort
+// and a status. the minifier has written their strings in backticks and in
+// double quotes, and either is read.
+//
+// an acquired company is an exit, its buyer kept when the line names one, as
+// is one whose stage says "ma" or "public"; a company shut down folded rather
+// than exited, and keeps the word only.
 
-const ENTRY = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]*\/index-[\w-]+\.js)"/;
-const PAGE_SCRIPT = /FounderFuelPage-[\w-]+\.js/;
-const RECORD = '{name:`';
+// the page's chunks, as script tags and as the paths its payload names
+const CHUNK = /\/_next\/static\/chunks\/[\w.-]+\.js/g;
+const RECORD = /\{name:["`]/g;
 const STEALTH = /^stealth\b/i;
 
 // "food-and-beverage-tech" -> "Food And Beverage Tech", "series-a" -> "Series A"
@@ -41,37 +44,38 @@ const cohortOf = (slug: string) => {
 const tag = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/\s*,\s*/g, ' / ');
 
 // the record that opens at `start`, up to the brace that closes it; its
-// strings are template literals, which may hold braces of their own
+// strings may hold braces of their own
 function recordAt(js: string, start: number): string {
 	let depth = 0;
 	for (let i = start; i < js.length; i++) {
 		const ch = js[i];
-		if (ch === '`') {
-			for (i++; i < js.length && js[i] !== '`'; i++) if (js[i] === '\\') i++;
+		if (ch === '`' || ch === '"' || ch === "'") {
+			for (i++; i < js.length && js[i] !== ch; i++) if (js[i] === '\\') i++;
 		} else if (ch === '{') depth++;
 		else if (ch === '}' && --depth === 0) return js.slice(start, i + 1);
 	}
 	return '';
 }
 
-// a template literal's text, its escapes undone
+// a string literal's text, its escapes undone
 const literal = (s: string) =>
-	s.replace(/\\(u\{[0-9a-f]+\}|u[0-9a-f]{4}|[\s\S])/gi, (_, e: string) =>
-		/^u/i.test(e) && e.length > 1
-			? String.fromCodePoint(parseInt(e.replace(/[u{}]/gi, ''), 16))
-			: e === 'n'
-				? '\n'
-				: e === 't'
-					? '\t'
-					: e
-	);
+	s.replace(/\\(u\{[0-9a-f]+\}|u[0-9a-f]{4}|x[0-9a-f]{2}|[\s\S])/gi, (_, e: string) => {
+		if (/^u\{/i.test(e)) return String.fromCodePoint(parseInt(e.slice(2, -1), 16));
+		if (/^[ux][0-9a-f]/i.test(e) && e.length > 1) return String.fromCodePoint(parseInt(e.slice(1), 16));
+		return e === 'n' ? '\n' : e === 't' ? '\t' : e;
+	});
 
-const field = (record: string, name: string) =>
-	literal(record.match(new RegExp(`[{,]${name}:\`((?:[^\`\\\\]|\\\\.)*)\``))?.[1] ?? '').trim();
+// a string, in backticks or double quotes
+const STRING = String.raw`(?:\x60((?:[^\x60\\]|\\.)*)\x60|"((?:[^"\\]|\\.)*)")`;
+
+const field = (record: string, name: string) => {
+	const m = record.match(new RegExp(`[{,]${name}:${STRING}`));
+	return literal(m?.[1] ?? m?.[2] ?? '').trim();
+};
 
 const list = (record: string, name: string) =>
-	[...(record.match(new RegExp(`[{,]${name}:\\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/`((?:[^`\\]|\\.)*)`/g)].map(
-		([, value]) => literal(value).trim()
+	[...(record.match(new RegExp(String.raw`[{,]${name}:\[([^\]]*)\]`))?.[1] ?? '').matchAll(new RegExp(STRING, 'g'))].map(
+		(m) => literal(m[1] ?? m[2] ?? '').trim()
 	);
 
 async function fetchText(url: string): Promise<string> {
@@ -82,30 +86,35 @@ async function fetchText(url: string): Promise<string> {
 	return resp.text();
 }
 
+// the alumni's records, from the first of the page's chunks that holds them
+async function recordsOf(html: string): Promise<string[]> {
+	const chunks = [...new Set(html.match(CHUNK) ?? [])];
+	if (chunks.length === 0) {
+		throw new Error('founderfuel: the page names no script chunks — the site moved');
+	}
+	for (const chunk of chunks) {
+		const js = await fetchText(`${BASE_URL}${chunk}`);
+		if (!js.includes('cohort:') || !js.includes('activity:')) continue;
+		const records = [...js.matchAll(RECORD)]
+			.map((m) => recordAt(js, m.index ?? 0))
+			.filter((record) => /[{,]activity:["`]/.test(record) && /[{,]cohort:["`]/.test(record));
+		if (records.length > 0) return records;
+	}
+	return [];
+}
+
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const html = await fetchText(PAGE_URL);
-	const entry = html.match(ENTRY)?.[1];
-	if (!entry) {
-		throw new Error('founderfuel: no entry module on the page');
-	}
-	const entryUrl = new URL(entry, BASE_URL);
-	const pageScript = (await fetchText(entryUrl.href)).match(PAGE_SCRIPT)?.[0];
-	if (!pageScript) {
-		throw new Error('founderfuel: the entry module names no FounderFuel page script');
-	}
-	const js = await fetchText(new URL(pageScript, entryUrl).href);
+	const records = await recordsOf(await fetchText(PAGE_URL));
 
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (let at = js.indexOf(RECORD); at >= 0; at = js.indexOf(RECORD, at + 1)) {
-		const record = recordAt(js, at);
-		const status = field(record, 'activity');
-		const cohort = field(record, 'cohort');
-		if (!status || !/[{,]cohort:`/.test(record)) continue;
+	for (const record of records) {
 		const name = field(record, 'name');
 		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
+		const status = field(record, 'activity');
 		const stage = field(record, 'investment');
+		const cohort = field(record, 'cohort');
 		// "Acquired by Unity Technologies, March 2014" -> the buyer, not the month
 		const said = field(record, 'details');
 		const sold = /^acquired by\b/i.test(said) ? tag(said.split(',')[0]) : '';
@@ -128,7 +137,7 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 	}
 
 	if (companies.length === 0) {
-		throw new Error('founderfuel: no companies in the FounderFuel page script');
+		throw new Error("founderfuel: no alumni records in the page's script chunks");
 	}
 
 	return companies;
