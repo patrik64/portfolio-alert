@@ -47,7 +47,7 @@
 			that appeared in a fund's portfolio since the last fetch.
 		</p>
 		<p>
-			The <a href="/funds" class="font-semibold text-black transition duration-150 hover:text-white">dashboard</a> shows one card per
+			<a href="/funds" class="font-semibold text-black transition duration-150 hover:text-white">funds</a> shows one card per
 			fund with its company count, newcomer badge and last-fetch time. The first fetch of a
 			fund imports a baseline and is not counted as newcomers. Every company row shows when
 			it was first encountered.
