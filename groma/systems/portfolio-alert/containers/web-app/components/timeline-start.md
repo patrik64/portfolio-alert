@@ -9,7 +9,6 @@ groma:
     - scanner: typescript
       file: src/shared/timeline.ts
       symbol: TIMELINE_START
-  group: Publishing
   technology: TypeScript
 description: The date the record of newcomers begins
 ---

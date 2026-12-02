@@ -3188,7 +3188,6 @@ groma:
     - scanner: typescript
       file: src/server/scrapers/zigg.ts
       symbol: scrape
-  group: Fund fetching
   technology: TypeScript, fetch, regular expressions
 description: Reads each fund's portfolio page into a list of companies
 ---

@@ -11,7 +11,6 @@ groma:
     - scanner: typescript
       file: src/routes/api/v1/companies/+server.ts
       symbol: GET
-  group: Publishing
   technology: SvelteKit endpoint, SQL through remult
 description: Answers GET /api/v1/companies for outside clients
 ---

@@ -8,7 +8,6 @@ groma:
   code:
     - scanner: javascript
       file: scripts/post-newcomers.mjs
-  group: Bluesky announcing
   technology: Node.js script over AT Protocol XRPC (scripts/post-newcomers.mjs)
 description: Announces the night's newcomers on Bluesky
 ---

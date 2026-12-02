@@ -6,7 +6,7 @@ const PAGE_URL = 'https://www.shorooq.com/portfolio';
 // laptop's with the page, under the same browser's name, as it did twice on the
 // night of 2026-11-02. balderton's cloudflare refused fetch whatever name it gave and
 // let the app's own name through node's https module, so that is how it is asked
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // astro: the rows show a name, a sector and a country, and open a popup filled from
 // the json the page carries for it, so the whole list is in one script tag, with

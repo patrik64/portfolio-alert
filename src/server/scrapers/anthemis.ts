@@ -3,7 +3,7 @@ import type { ScrapedCompany } from './types';
 const PAGE_URL = 'https://www.anthemis.com/portfolio/';
 // the site turns the usual browser string away with a 403 and answers
 // this one, which says who is asking
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 // the site sits behind siteground's firewall, which puts its captcha in
 // front of an address it distrusts under a 2xx status, vercel's among them
 // some nights; the page is asked for again after a wait, and the error

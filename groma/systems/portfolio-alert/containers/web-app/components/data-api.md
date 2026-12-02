@@ -14,7 +14,6 @@ groma:
     - scanner: typescript
       file: src/hooks.server.ts
       symbol: handle
-  group: Data access
   technology: remult, node-postgres, SvelteKit hooks
 description: Connects remult to Postgres and serves the data under /api
 ---

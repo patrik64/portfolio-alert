@@ -2,7 +2,7 @@ import { request } from "node:https";
 import type { ScrapedCompany } from "./types";
 
 const PAGE_URL = "https://www.balderton.com/companies/";
-const UA = "portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)";
+const UA = "portfolio-alert/1.0 (+https://portfolio-alert.com)";
 
 const NAMED: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " };
 

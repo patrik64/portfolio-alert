@@ -3,7 +3,7 @@ import type { ScrapedCompany } from './types';
 const PAGE_URL = 'https://fcventures.com/partnerships/';
 // the host's firewall answers 403 to a chrome user-agent string, as stray
 // dog's and helios capital's do, so the fetch says plainly who is asking
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 // it also puts its captcha in front of an address it distrusts, under a 2xx
 // status, vercel's among them some nights; the page is asked for again
 // after a wait, and the error says what the firewall answered

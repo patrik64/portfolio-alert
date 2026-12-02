@@ -12,7 +12,7 @@ const MAX_PAGES = 20;
 // for cortical, helios and stray dog, and lets through a request that says
 // plainly who is asking: so this one does, and wears nothing else. an
 // address the firewall distrusts gets its captcha page whatever it says
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress with wpbakery: the home page's portfolio section is a grid of
 // logos, drawn twice over for different screens, each with the company's

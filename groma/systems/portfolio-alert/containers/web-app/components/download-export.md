@@ -9,7 +9,6 @@ groma:
     - scanner: typescript
       file: src/routes/download/+server.ts
       symbol: GET
-  group: Publishing
   technology: SvelteKit endpoint
 description: Development-only JSON export of every company by fund
 ---

@@ -8,7 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/server/tags.ts
-  group: Publishing
   technology: TypeScript, regular expressions
 description: Tells a category's sectors apart from stages, years, places and exits
 ---

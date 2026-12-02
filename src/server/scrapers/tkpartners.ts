@@ -4,7 +4,7 @@ const PAGE_URL = 'https://tk-partners.co/our-portfolio/';
 const OWN_HOST = 'tk-partners.co';
 // the host drops the connection of a client claiming to be chrome without being
 // one, and answers one that gives its own name
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress and elementor on siteground: the portfolio page is a wall of logos,
 // each linking the company's site, under a heading per sector and a last

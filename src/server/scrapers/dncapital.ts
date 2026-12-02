@@ -10,7 +10,7 @@ const RETRY_MS = [2_000, 8_000];
 const ANSWER_MS = 30_000;
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // rebuilt on astro (with sanity behind it) on 2026-11-05, the old full list
 // redirecting to a page that is not there, and cloudflare refusing the

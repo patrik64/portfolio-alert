@@ -15,7 +15,7 @@ const UA =
 // help. balderton's cloudflare refused fetch whatever name it gave and let
 // the app's own name through node's https module, so a refused page is now
 // asked for again that way, after a pause, and once more after a longer one
-const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // webflow: the portfolio is a collection a hundred to a page, walked through
 // webflow's own "next" links. every row names the company and carries, as

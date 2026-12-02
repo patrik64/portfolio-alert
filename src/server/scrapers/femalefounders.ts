@@ -8,7 +8,7 @@ const MAX_FEED_PAGES = 40;
 // the site's firewall turns a browser user agent away with a 403 once it has
 // seen a few requests from an address, and answers a request that says
 // plainly who is asking, as okapi's and frist cressey's do
-const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const OWN_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 

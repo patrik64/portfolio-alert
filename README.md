@@ -9,7 +9,7 @@ Built with SvelteKit 2, Svelte 5, remult and Tailwind CSS 4.
 
 ## Try
 
-live at https://portfolio-alert.vercel.app
+live at https://portfolio-alert.com
 
 ## Bluesky
 
@@ -17,7 +17,7 @@ https://bsky.app/profile/portfolio-alert.bsky.social
 
 ## RSS
 
-https://portfolio-alert.vercel.app/rss.xml
+https://portfolio-alert.com/rss.xml
 
 ## Pages
 
@@ -94,13 +94,13 @@ The health and healthcare companies that turned up in the last month, as a
 list of links (a whole word matches only itself, so both are named):
 
 ```sh
-curl 'https://portfolio-alert.vercel.app/api/v1/companies?days=30&category=health,healthcare&format=md'
+curl 'https://portfolio-alert.com/api/v1/companies?days=30&category=health,healthcare&format=md'
 ```
 
 Insight Partners' whole portfolio, the companies it is out of left aside:
 
 ```sh
-curl 'https://portfolio-alert.vercel.app/api/v1/companies?scope=all&fund=insight&exited=none'
+curl 'https://portfolio-alert.com/api/v1/companies?scope=all&fund=insight&exited=none'
 ```
 
 ## Setup
@@ -128,7 +128,7 @@ pnpm build           # production build
 
 ## Deployment
 
-The app is deployed on Vercel at https://portfolio-alert.vercel.app
+The app is deployed on Vercel at https://portfolio-alert.com
 (`DATABASE_URL` is configured as a sensitive environment variable on the
 Vercel project for Preview and Production).
 

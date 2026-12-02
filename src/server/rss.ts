@@ -9,7 +9,7 @@ import { FUNDS } from '../shared/funds';
 
 // feed readers key items by these urls, so they must not depend on which host
 // served the request
-export const SITE_URL = 'https://portfolio-alert.vercel.app';
+export const SITE_URL = 'https://portfolio-alert.com';
 export const FEED_URL = `${SITE_URL}/rss.xml`;
 // nights are told apart by the calendar day in the timezone the nightly job
 // keeps (it runs at 22:23 utc, around midnight in Vienna)

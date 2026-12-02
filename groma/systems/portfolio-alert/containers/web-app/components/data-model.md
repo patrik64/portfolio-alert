@@ -12,7 +12,6 @@ groma:
     - scanner: typescript
       file: src/shared/Fund.ts
       symbol: Fund
-  group: Data access
   technology: remult entities (TypeScript)
 description: The Fund and Company records kept in the database
 ---

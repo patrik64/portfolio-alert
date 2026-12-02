@@ -900,7 +900,7 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'pioneer', name: 'Pioneer Fund', url: 'https://www.pioneerfund.vc/portfolio' },
 	{ slug: 'pitango', name: 'Pitango', url: 'https://www.pitango.com/portfolio/' },
 	{ slug: 'pitchdrive', name: 'Pitchdrive', url: 'https://www.pitchdrive.com/portfolio' },
-	{ slug: 'planeta', name: 'Planet A', url: 'https://planet-a.com/startups/' },
+	{ slug: 'planeta', name: 'Planet A', url: 'https://planet-a.com/companies/' },
 	{ slug: 'playground', name: 'Playground Global', url: 'https://www.playground.vc/portfolio' },
 	{ slug: 'plg', name: 'PLG Ventures', url: 'https://www.plgventures.com/#portfolio' },
 	{ slug: 'plugandplay', name: 'Plug and Play', url: 'https://www.plugandplaytechcenter.com/innovation-services/startups/our-startups' },
@@ -909,7 +909,12 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'pointnine', name: 'Point Nine', url: 'https://www.pointnine.com/companies' },
 	{ slug: 'p72', name: 'Point72 Ventures', url: 'https://p72.vc/portfolio/' },
 	{ slug: 'polaris', name: 'Polaris Partners', url: 'https://polarispartners.com/companies-list' },
-	{ slug: 'polytech', name: 'Polytech Ventures', url: 'https://www.polytechventures.ch/portfolio' },
+	{
+		slug: 'polytech',
+		name: 'Polytech Ventures',
+		url: 'https://www.polytechventures.ch/portfolio',
+		paused: true
+	},
 	{
 		slug: 'portugalventures',
 		name: 'Portugal Ventures',

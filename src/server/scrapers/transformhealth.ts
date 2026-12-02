@@ -3,7 +3,7 @@ import type { ScrapedCompany } from './types';
 const PAGE_URL = 'https://transformhealthventures.com/portfolio/';
 // the host drops the connection of a client claiming to be chrome without being
 // one, and answers one that gives its own name
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress and divi on siteground: a wall of logos, each linking the company's site, under a
 // heading per portfolio, the fund's own and its two earlier ones, "VEP Ventures"

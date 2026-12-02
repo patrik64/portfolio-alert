@@ -4,7 +4,7 @@ const API_URL = 'https://www.innovationworks.org/wp-json/facetwp/v1/refresh';
 const PER_PAGE = 1000;
 // the host drops the connection of a client claiming to be chrome without being
 // one, and answers one that gives its own name
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress on siteground, the portfolio drawn by facetwp: the page shows ten of
 // its near three hundred companies and asks the plugin's endpoint for the rest,

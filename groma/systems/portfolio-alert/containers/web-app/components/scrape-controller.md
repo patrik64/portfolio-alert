@@ -8,7 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/shared/ScrapeController.ts
-  group: Fund fetching
   technology: remult BackendMethods (TypeScript)
 description: Runs a fund's scrape and stores what it found
 ---

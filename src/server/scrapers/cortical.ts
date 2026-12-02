@@ -8,7 +8,7 @@ const API_URL = `${BASE_URL}/wp-json/wp/v2/portfolio_logos?per_page=100&_fields=
 // who is asking: so this one does, and wears nothing else. an address the
 // firewall distrusts gets its captcha page whatever it says, and then the
 // run fails saying so
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress on bricks, the portfolio a wall of logos in tabs: "Show all",
 // and one for each of the fund's themes, every tab a listing of the same

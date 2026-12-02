@@ -7,7 +7,7 @@ const PAGE_URL = 'https://8bitcapital.com/portfolio/';
 // asking, and the error says what the firewall answered
 const ATTEMPTS = [
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-	'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)'
+	'portfolio-alert/1.0 (+https://portfolio-alert.com)'
 ];
 const RETRY_DELAY_MS = 10_000;
 const GRID = 'img-with-aniamtion-wrap';

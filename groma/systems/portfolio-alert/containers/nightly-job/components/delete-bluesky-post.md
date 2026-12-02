@@ -8,7 +8,6 @@ groma:
   code:
     - scanner: javascript
       file: scripts/delete-bluesky-post.mjs
-  group: Bluesky announcing
   technology: Node.js script over AT Protocol XRPC (scripts/delete-bluesky-post.mjs)
 description: Takes back a wrong Bluesky announcement
 ---

@@ -38,7 +38,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const BASE_URL = process.env.BASE_URL ?? 'https://portfolio-alert.vercel.app';
+const BASE_URL = process.env.BASE_URL ?? 'https://portfolio-alert.com';
 const CONCURRENCY = 5;
 // fetchFund aborts its scrape after 4 minutes; give the request a little more
 const REQUEST_TIMEOUT = 300_000;

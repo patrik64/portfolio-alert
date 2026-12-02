@@ -18,7 +18,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const BASE_URL = process.env.BASE_URL ?? 'https://portfolio-alert.vercel.app';
+const BASE_URL = process.env.BASE_URL ?? 'https://portfolio-alert.com';
 const SERVICE = process.env.BLUESKY_SERVICE ?? 'https://bsky.social';
 const IDENTIFIER = process.env.BLUESKY_IDENTIFIER ?? 'portfolio-alert.bsky.social';
 const PASSWORD = process.env.BLUESKY_APP_PASSWORD;

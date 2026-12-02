@@ -8,7 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/shared/funds.ts
-  group: Fund fetching
   technology: TypeScript
 description: 'The list of tracked funds: slug, name, portfolio page and flags'
 ---

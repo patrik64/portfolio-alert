@@ -3,7 +3,7 @@ import type { ScrapedCompany } from './types';
 const PAGE_URL = "https://www.g2vp.com/portfolio";
 // g2 used to turn away anything that called itself a browser without being
 // one, so this scraper says plainly what it is
-const UA = "portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)";
+const UA = "portfolio-alert/1.0 (+https://portfolio-alert.com)";
 
 // webflow since september 2026: the portfolio is a collection list, one item
 // per company, each linking the company's own site and naming the industry

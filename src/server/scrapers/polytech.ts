@@ -73,6 +73,14 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}
+	// since 2026-12-02 the whole site, company pages too, sends its visitors
+	// to polytech-holding.ch, the fund's new name, a wordpress site that lists
+	// no portfolio (it names only the three domains it invests in). the fund
+	// is paused; this says so when a dry run asks again
+	if (!resp.url.startsWith(BASE_URL)) {
+		await resp.body?.cancel();
+		throw new Error(`polytech: the site now sends its visitors to ${resp.url}, which lists no portfolio`);
+	}
 	const html = await resp.text();
 
 	const companies: ScrapedCompany[] = [];

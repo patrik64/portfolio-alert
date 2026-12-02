@@ -6,7 +6,7 @@ const PAGE_URL = 'https://citylight.vc/portfolio/';
 // request that says plainly who is asking: so this one does, and wears
 // nothing else. an address the firewall distrusts gets its captcha page
 // whatever it says, and then the run fails saying so
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress with elementor, the grid drawn by a shortcode of the theme's:
 // every company is a logo linking its site, turning over to a line about

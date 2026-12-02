@@ -8,7 +8,7 @@ const MAX_PAGES = 20;
 const REFUSED_MS = 20_000;
 // the site's server answers 403 to chrome user-agent strings and lets
 // through a request that says plainly who is asking: so this one does
-const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.vercel.app)';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
 // wordpress on divi: the portfolio page is a wall of logos, each linking
 // the company's page on the fund's site, and the names are only there. the

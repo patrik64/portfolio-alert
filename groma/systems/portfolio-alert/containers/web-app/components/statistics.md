@@ -11,7 +11,6 @@ groma:
     - scanner: typescript
       file: src/routes/statistics.json/+server.ts
       symbol: GET
-  group: Publishing
   technology: SvelteKit endpoint, TypeScript
 description: Counts each month's newcomers for the statistics page
 ---

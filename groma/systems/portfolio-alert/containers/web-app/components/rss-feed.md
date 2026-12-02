@@ -11,7 +11,6 @@ groma:
     - scanner: typescript
       file: src/routes/rss.xml/+server.ts
       symbol: GET
-  group: Publishing
   technology: SvelteKit endpoint, RSS 2.0
 description: Serves the nightly newcomer digests at /rss.xml
 ---
