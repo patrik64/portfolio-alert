@@ -141,12 +141,7 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'atomic', name: 'Atomic', url: 'https://www.atomic.vc/companies' },
 	{ slug: 'atomico', name: 'Atomico', url: 'https://careers.atomico.com/companies' },
 	{ slug: 'au21', name: 'AU21 Capital', url: 'https://au21.capital/portfolio' },
-	{
-		slug: 'audacity',
-		name: 'Audacity Venture Capital',
-		url: 'https://audacityvc.com/portfolio',
-		paused: true
-	},
+	{ slug: 'audacity', name: 'Audacity Venture Capital', url: 'https://audacityvc.com/portfolio' },
 	{ slug: 'av8', name: 'AV8', url: 'https://av8.vc/our-portfolio/' },
 	{ slug: 'avalanche', name: 'Avalanche VC', url: 'https://www.avalanche.vc/portfolio' },
 	{ slug: 'avesta', name: 'Avesta Fund', url: 'https://www.avesta.fund/portfolio' },
@@ -970,7 +965,7 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'redstone', name: 'Redstone', url: 'https://www.redstone.vc/portfolio' },
 	{ slug: 'refashiond', name: 'REFASHIOND Ventures', url: 'https://www.refashiond.com/fund-i-portfolio' },
 	{ slug: 'reflex', name: 'Reflex Capital', url: 'https://www.reflexcapital.com/portfolio/' },
-	{ slug: 'relay', name: 'Relay Ventures', url: 'https://relay.vc/portfolio/', paused: true },
+	{ slug: 'relay', name: 'Relay Ventures', url: 'https://relay.vc/portfolio/' },
 	{ slug: 'renegade', name: 'Renegade Partners', url: 'https://www.renegadepartners.com/companies' },
 	{ slug: 'renewal', name: 'Renewal Funds', url: 'https://www.renewalfunds.com/portfolio/' },
 	{ slug: 'resolute', name: 'Resolute Ventures', url: 'https://www.resolute.vc/companies' },
