@@ -4,21 +4,21 @@ const PAGE_URL = 'https://adaptvc.com/companies';
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-// framer: the companies page is a list of cards, each naming the company
-// over a line about it and then its fields, each after a label: "Based:",
-// "Invested in:" (the stage the fund came in at), "Current stage:",
+// a hand-made page since the move off framer first seen on 2026-12-04: the
+// companies are rows of a sortable list, each a <div data-name data-stage>
+// whose button shows the name, a line about it and the current stage, and
+// whose panel opens on the company's fields, each a label then its value:
+// "Based:", "Invested in:" (the stage the fund came in at), "Current stage:",
 // "Sector:" and "Link:", its site, or the buyer's on a few it was sold to.
-// the cards are drawn more than once, for wide screens without the
-// current stage's label and for narrow ones with it, and the labelled
-// cards are the ones read, found by their labels rather than by framer's
-// class names, which change when the page is rebuilt. the sectors, the
-// city and the stage the fund came in at are kept as tags, and a current
-// stage of "Acquired" or "IPO" as how the fund got out; a stage short of
-// that is left out, as it moves on and a stored row would not follow it.
+// the sectors, the city and the stage the fund came in at are kept as tags,
+// and a current stage of "Acquired" or "IPO" as how the fund got out; a stage
+// short of that is left out, as it moves on and a stored row would not
+// follow it.
 
-const PARAGRAPH = /<p\b[^>]*>([\s\S]*?)<\/p>/g;
+const ROW = /(?=<div\b[^>]*\bdata-name=")/;
+const NAME = /^<div\b[^>]*\bdata-name="([^"]*)"/;
+const FIELD = /<span\b[^>]*>\s*([A-Z][\w ]*:)\s*<\/span>\s*<span\b[^>]*>([\s\S]*?)<\/span>\s*<\/div>/g;
 const HREF = /<a\b[^>]*\bhref="([^"]*)"/;
-const LABELS = new Set(['Based:', 'Invested in:', 'Current stage:', 'Sector:', 'Link:']);
 const OUT = /^(?:acquired|ipo|merged|exited)\b/i;
 const STEALTH = /^stealth\b/i;
 
@@ -42,32 +42,24 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 	}
 	const html = await resp.text();
 
-	// every paragraph on the page, in order, as text and as written
-	const paragraphs = [...html.matchAll(PARAGRAPH)].map(([, inner]) => ({ text: clean(inner), inner }));
-
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	paragraphs.forEach(({ text }, at) => {
-		if (text !== 'Based:' || at < 2) return;
-		// the card's fields, label by label, up to the next card's name
-		const fields = new Map<string, { text: string; inner: string }>();
-		for (let i = at; i + 1 < paragraphs.length && LABELS.has(paragraphs[i].text); i += 2) {
-			fields.set(paragraphs[i].text, paragraphs[i + 1]);
-		}
-		if (!fields.has('Current stage:')) return;
-		const name = paragraphs[at - 2].text;
-		if (!name || LABELS.has(name) || STEALTH.test(name) || seen.has(name.toLowerCase())) return;
+	for (const row of html.split(ROW).slice(1)) {
+		const name = clean(row.match(NAME)?.[1] ?? '');
+		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
-		const current = tag(fields.get('Current stage:')?.text ?? '');
+		const fields = new Map([...row.matchAll(FIELD)].map(([, label, value]) => [label, value]));
+		const current = tag(fields.get('Current stage:') ?? '');
 		const out = OUT.test(current);
-		const link = fields.get('Link:');
-		const site = unescape(link?.inner.match(HREF)?.[1] ?? '').trim();
+		const site = unescape(fields.get('Link:')?.match(HREF)?.[1] ?? '').trim();
 		companies.push({
 			name,
 			category: [
-				...(fields.get('Sector:')?.text ?? '').split(/\s*,\s*/).map(tag),
-				tag(fields.get('Based:')?.text ?? ''),
-				tag(fields.get('Invested in:')?.text ?? ''),
+				...clean(fields.get('Sector:') ?? '')
+					.split(/\s*,\s*/)
+					.map(tag),
+				tag(fields.get('Based:') ?? ''),
+				tag(fields.get('Invested in:') ?? ''),
 				out ? current : '',
 				out ? 'Exited' : ''
 			]
@@ -75,9 +67,14 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 				.join(', '),
 			url: /^https?:\/\//i.test(site) ? site : PAGE_URL
 		});
-	});
+	}
+
 	if (companies.length === 0) {
-		throw new Error('adapt: no labelled company cards on the companies page');
+		throw new Error('adapt: no company rows on the companies page');
+	}
+	// a row without its panel would be kept with nothing to file it under
+	if (!companies.some((company) => company.category)) {
+		throw new Error("adapt: the rows' fields moved");
 	}
 
 	return companies;

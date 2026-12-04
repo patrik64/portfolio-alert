@@ -66,6 +66,14 @@ const fileLabel = (src: string) =>
 
 export async function scrape(): Promise<ScrapedCompany[]> {
 	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	// the host, flywheel, answers what it takes for a bot with a made-up
+	// "Under Maintenance" page and the status 476 (x-fw-type: FLYWHEEL_BOT),
+	// to every path, from a laptop and the deployment alike; first seen on
+	// 2026-12-04, and nothing to be done but wait for it to lift
+	if (resp.status === 476 || resp.headers.get('x-fw-type') === 'FLYWHEEL_BOT') {
+		await resp.body?.cancel();
+		throw new Error("launchny: the host's bot filter answers with its \"Under Maintenance\" page (476)");
+	}
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}

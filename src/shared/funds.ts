@@ -416,7 +416,7 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'equal', name: 'Equal Ventures', url: 'https://www.equal.vc/portfolio' },
 	{ slug: 'era', name: 'Era Ventures', url: 'https://eraventures.com/companies/' },
 	{ slug: 'essence', name: 'Essence Venture Capital', url: 'https://essencevc.fund/' },
-	{ slug: 'eurazeo', name: 'Eurazeo', url: 'https://www.eurazeo.com/en/investments' },
+	{ slug: 'eurazeo', name: 'Eurazeo', url: 'https://www.eurazeo.com/en/portfolio' },
 	{ slug: 'exceptional', name: 'Exceptional Capital', url: 'https://www.exceptionalcap.com/portfolio' },
 	{ slug: 'expa', name: 'Expa', url: 'https://www.expa.com/portfolio/' },
 	{ slug: 'expansion', name: 'Expansion', url: 'https://expansion-vc.eu/portfolio' },

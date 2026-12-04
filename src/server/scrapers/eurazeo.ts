@@ -1,115 +1,147 @@
 import type { ScrapedCompany } from './types';
 
 const BASE_URL = 'https://www.eurazeo.com';
-const PAGE_URL = `${BASE_URL}/en/investments`;
-// the page's own filter for the private equity business line: the rest of
-// the investments page is private debt and real assets — loans and
-// buildings rather than companies the group holds a stake in
-const FILTER = 'field_business_line_target_id%5B2371%5D=2371';
+// /en/investments sends its visitors here since the rebuild first seen on 2026-12-04
+const PAGE_URL = `${BASE_URL}/en/portfolio`;
+const API_URL = `${BASE_URL}/api/strapi/api/participations`;
+const PER_PAGE = 100;
+const MAX_PAGES = 30;
 const PACE_MS = 150;
 const REFUSED_MS = 20_000;
-const MAX_PAGES = 100;
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-// drupal: the investments page shows a dozen cards and loads the rest as the
-// visitor scrolls, a page at a time (?page=1, ?page=2…), until a page comes
-// empty. every card opens a quick view the page carries with it: the
-// company's name, the strategy that holds it ("Growth", "Venture - Digital",
-// "Capital"), its status ("In portfolio" or "Divested", the way out), the
-// month of the investment, its sector, its region and a link to its site.
-// the strategy, the sector, the region and the year are kept as tags. the
-// pages are fetched one at a time, and one that will not load fails the run,
-// as the list would be short.
+// a nuxt site over strapi since the drupal one went: the portfolio page draws
+// its list in the browser from strapi's "participations", which the site
+// serves to anyone through its own proxy, a hundred to a page. each is a
+// record with the company's name, its site, the dates the group came in and
+// got out, its status ("In portfolio" or "Divested"), its sector, its region,
+// and the asset class ("Private Equity", "Private Debt", "Real Assets"), the
+// business ("Venture", "Buyout") and the strategy ("Venture Digital",
+// "Elevate") that hold it. only private equity is read: private debt and
+// real assets are loans and buildings rather than companies the group holds a
+// stake in. the strategy, the sector, the region and the year are kept as
+// tags, and a divestment as an exit. the pages are fetched one at a time, and
+// a list that comes up short of its own count fails the run.
+//
+// the new list writes some companies otherwise than the old page did, a few
+// under the names they have taken since; each is kept under the name it was
+// stored as, so it is not taken for new.
+const STORED_AS: Record<string, string> = {
+	'3p': '3P Software',
+	'altaïr': 'Groupe Altaïr',
+	'asmodée': 'Asmodee',
+	arsenals: 'Arsenals AI',
+	egide: 'Egide Tech',
+	elemica: 'Elemica Inc',
+	// linvosges' maker, stored under its former name
+	'mk direct': 'Groupe ROSA',
+	// monbuilding renamed itself witco
+	witco: 'Monbuilding.com',
+	younited: 'Younited Credit'
+};
 
-// the markup breaks lines inside its tags, so whitespace is matched loosely
-const VIEW = /(?=<div\s+class="portefeille_quickview"\s+data-portefeille-id=")/;
-const NAME = /<h3>([\s\S]*?)<\/h3>/;
-const STRATEGY = /<div\s+class="tag_wrap">\s*<p\s+class="tag_name">([\s\S]*?)<\/p>/;
-const FACT = /<p>\s*<strong>([^<]*)<\/strong>([\s\S]*?)<\/p>/g;
-const SITE = /<a\s+class="link"\s+target="_blank"\s+href="(https?:\/\/[^"]+)"/;
+interface Named {
+	name?: string | null;
+}
+
+interface Participation {
+	companyName?: string | null;
+	website?: string | null;
+	entryDate?: string | null;
+	exitDate?: string | null;
+	portfolioStatus?: string | null;
+	sector?: string | null;
+	location?: string | null;
+	assetClass?: Named | null;
+	strategy?: Named | null;
+}
+
+interface Page {
+	data?: Participation[];
+	meta?: { pagination?: { pageCount?: number; total?: number } };
+}
+
 const DIVESTED = /^(?:divested|exited|realised|realized)$/i;
 const UNSAID = /^(?:-|other|others|all|n\/a)$/i;
 const STEALTH = /^stealth\b/i;
 
-const unescape = (s: string) =>
-	s
-		.replace(/&#0?39;|&apos;|&#8217;|&#x27;/g, "'")
-		.replace(/&quot;/g, '"')
-		.replace(/&nbsp;/g, ' ')
-		.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-		.replace(/&#0?38;|&amp;/g, '&');
-
-const clean = (s: string) => unescape(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 // the category is comma-joined, so a label holding a comma would read as two
-const tag = (s: string) => clean(s).replace(/\s*,\s*/g, ' / ');
+const tag = (s: string | null | undefined) => {
+	const t = clean(s).replace(/\s*,\s*/g, ' / ');
+	return UNSAID.test(t) ? '' : t;
+};
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // one page of the list; a refusal is waited out once
-async function page(n: number): Promise<string> {
-	const url = `${PAGE_URL}?${FILTER}&page=${n}`;
+async function page(n: number): Promise<Page> {
+	const query = [
+		'locale=en',
+		`pagination%5Bpage%5D=${n}`,
+		`pagination%5BpageSize%5D=${PER_PAGE}`,
+		'populate%5B0%5D=assetClass',
+		'populate%5B1%5D=strategy'
+	].join('&');
 	for (let attempt = 0; ; attempt++) {
-		const resp = await fetch(url, { headers: { 'User-Agent': UA } });
+		const resp = await fetch(`${API_URL}?${query}`, { headers: { 'User-Agent': UA } });
 		if (resp.status === 429 && attempt === 0) {
 			await resp.body?.cancel();
 			await wait(REFUSED_MS);
 			continue;
 		}
 		if (!resp.ok) {
-			throw new Error(`eurazeo: page ${n} of the investments would not load (${resp.status})`);
+			throw new Error(`eurazeo: page ${n} of the participations would not load (${resp.status})`);
 		}
-		return resp.text();
+		return (await resp.json()) as Page;
 	}
 }
 
 export async function scrape(): Promise<ScrapedCompany[]> {
+	const participations: Participation[] = [];
+	let total = 0;
+	for (let n = 1; n <= MAX_PAGES; n++) {
+		if (n > 1) await wait(PACE_MS);
+		const { data = [], meta } = await page(n);
+		participations.push(...data);
+		total = meta?.pagination?.total ?? total;
+		if (data.length === 0 || n >= (meta?.pagination?.pageCount ?? 0)) break;
+	}
+	// a short list would make newcomers of what it missed on the next full one
+	if (participations.length < total) {
+		throw new Error(`eurazeo: read ${participations.length} of the ${total} participations listed`);
+	}
+
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	let withStatus = 0;
-	for (let n = 0; n < MAX_PAGES; n++) {
-		if (n > 0) await wait(PACE_MS);
-		const views = (await page(n)).split(VIEW).slice(1);
-		if (views.length === 0) break;
-		for (const view of views) {
-			const name = clean(view.match(NAME)?.[1] ?? '');
-			if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
-			seen.add(name.toLowerCase());
-
-			const facts = new Map<string, string>();
-			for (const [, label, value] of view.matchAll(FACT)) facts.set(clean(label).toLowerCase(), clean(value));
-			const fact = (label: string) => {
-				const value = facts.get(label) ?? '';
-				return UNSAID.test(value) ? '' : tag(value);
-			};
-			const status = facts.get('status') ?? '';
-			if (status) withStatus++;
-			const year = facts.get('investment date')?.match(/\b(?:19|20)\d{2}\b/)?.[0];
-			const site = unescape(view.match(SITE)?.[1] ?? '').trim();
-
-			companies.push({
-				name,
-				category: [
-					tag(view.match(STRATEGY)?.[1] ?? ''),
-					fact('sector'),
-					fact('location'),
-					year ? `Invested ${year}` : '',
-					DIVESTED.test(status) ? 'Exited' : ''
-				]
-					.filter((t, i, all) => t && all.indexOf(t) === i)
-					.join(', '),
-				url: site || PAGE_URL
-			});
-		}
+	for (const p of participations) {
+		if (clean(p.assetClass?.name).toLowerCase() !== 'private equity') continue;
+		const written = clean(p.companyName);
+		const name = STORED_AS[written.toLowerCase()] ?? written;
+		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
+		seen.add(name.toLowerCase());
+		const year = p.entryDate?.match(/^(?:19|20)\d{2}/)?.[0];
+		const exited = DIVESTED.test(clean(p.portfolioStatus)) || !!p.exitDate;
+		const site = clean(p.website);
+		companies.push({
+			name,
+			category: [
+				tag(p.strategy?.name),
+				tag(p.sector),
+				tag(p.location),
+				year ? `Invested ${year}` : '',
+				exited ? 'Exited' : ''
+			]
+				.filter((t, i, all) => t && all.indexOf(t) === i)
+				.join(', '),
+			url: /^https?:\/\//i.test(site) ? site : PAGE_URL
+		});
 	}
 
 	if (companies.length === 0) {
-		throw new Error('eurazeo: no investments on the investments page');
-	}
-	// were the quick views' facts to move, every exit would pass for a holding
-	if (withStatus === 0) {
-		throw new Error("eurazeo: no investment says whether it is held — the quick view's markup moved");
+		throw new Error('eurazeo: no private equity among the participations');
 	}
 
 	return companies;
