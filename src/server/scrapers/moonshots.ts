@@ -1,6 +1,6 @@
 import type { ScrapedCompany } from './types';
 
-const PAGE_URL = 'https://moonshotscapital.com/portfolios/';
+const PAGE_URL = 'https://moonshotscapital.com/portfolio/';
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 

@@ -5,52 +5,93 @@ const PAGE_URL = `${BASE_URL}/portfolio`;
 const UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const BATCH_SIZE = 8;
+const MAX_PAGES = 30;
+const DETAIL_BUDGET_MS = 150_000;
 
-// drupal. the whole portfolio is on one page — no paging, no load more — but a
-// card carries only the company's name and a line about it. what the fund
-// knows besides that is in its filters, which are links rather than a form:
-// /portfolio/1 is what it still holds, /portfolio/0/0/9 is everything it calls
-// SaaS. so each filter is asked for in turn and the companies it comes back
-// with are the ones that carry that label.
+// next.js since the drupal site went (first seen on 2026-12-04): the portfolio
+// is a grid of twenty-four cards to a page ("?page=2"), each the company's
+// name and a link to its page here, and the page's own structured data says
+// how many there are in all. a card says nothing else about the company, and
+// the filters no longer come back as lists of companies to read the labels
+// off, apart from "Current" and "Former": a former company is one the fund
+// has left, kept as an exit, and the former ones are read off that filter's
+// own pages ("?status=Former").
 //
-// the filters are read off the page rather than written down here, so a sector
-// the fund adds is picked up by itself. three of the five groups are about the
-// company and are kept: what state it is in, where it works, and what it does.
-// the other two are the year the fund came in and the round the company last
-// raised — the shape of the investment rather than the company, and both move
-// under a company that has not changed.
+// what the fund knows besides is on each company's page: its own site, the
+// categories the fund files it under and the country its structured data
+// gives. those pages are fetched in batches, against a budget, and a company
+// whose page is not read links to that page instead, with nothing to file it
+// under. a list that comes up short of its own count fails the run.
 //
-// a company is Active or Exited, and Active is the state one is in unless
-// something has happened, so only Exited is written down. four companies carry
-// no label of any kind; they are the newest arrivals and are kept as they are.
-//
-// the grid links to the fund's own page for a company rather than out to it.
-// the company's address is on that page, but there are nearly two hundred of
-// them and the filters already cost thirty-eight requests a night, so the
-// fund's page is where a reader is sent.
-//
-// the fund lists itself among its companies, with a page about the firm rather
-// than a company it backed. it is left out.
+// the new site names companies the way the fund's own records do, with their
+// former names in brackets ("Haiku (ex-Clerk)"), a holding's name after a
+// slash and a legal form here and there. the bracketed note is dropped, and a
+// company the old site wrote otherwise is kept under the name it was stored
+// as, so it is not taken for new. a company the fund will not name yet is
+// listed under its sector and a number ("DefenseTech #1") and is left out,
+// like a stealth one.
 
-const GRID = /class="card-listing">([\s\S]*?)(?=<nav|<footer|<\/main)/;
-const CARD = /<a href="\/company\/([^"]+)" class="open-in">\s*<span>([\s\S]*?)<\/span>/g;
-const FILTER = /<ul data-group="([^"]+)" data-cat="([^"]*)"[^>]*>\s*<li><a href="([^"]+)">/g;
-// the groups that say something about the company
-const KEPT = ['company_tags', 'company_country', 'company_status'];
-// the state a company is in unless the fund says otherwise
-const DEFAULT_STATE = /^active$/i;
-// the fund's own entry in its own portfolio
-const THE_FUND = /^newfund$/i;
+const CARD = /<a\b[^>]*\bhref="\/portfolio\/([^"/?#]+)"[^>]*>\s*<h3\b[^>]*>([\s\S]*?)<\/h3>/g;
+const COUNT = /"numberOfItems":(\d+)/;
+const SITE = /<a\b[^>]*\bhref="(https?:\/\/[^"]+)"[^>]*\baria-label="Visit [^"]*\bofficial website\b/;
+const CATEGORIES = /\baria-label="[^"]*\bcategories"[^>]*>([\s\S]*?)<\/div>/;
+const TAG = /<span\b[^>]*\bclass="tag\b[^"]*"[^>]*>([\s\S]*?)<\/span>/g;
+const COUNTRY = /"addressCountry":"([^"]*)"/g;
+const STEALTH = /^stealth\b/i;
+const UNNAMED = /\s#\d+$/;
+const NOTE = /\s*\([^)]*\)/g;
 
-const clean = (s: string) =>
+const STORED_AS: Record<string, string> = {
+	'909c / over-graph': '909c',
+	'ai-stroke': 'AI Stroke',
+	alchemynano: 'Alchemy',
+	'blue industry and science': 'Blue Industry&Science',
+	'bolero music': 'Bolero',
+	brightflow: 'Brightflow AI',
+	brâam: 'Atelier Brâam',
+	'camping and co digital services gmbh': 'Camping and Co',
+	'castellum ai': 'Castellum.AI',
+	cezam: 'Keria (ex-Cezam)',
+	'chilli.club': 'Chilli',
+	'climb credit': 'Climb',
+	'comeen play': 'Comeen',
+	covalt: 'Covalt (ex-Pono)',
+	'dexter learning': 'Dexter',
+	eanovation: 'Eano',
+	evera: 'Evera (ex Gleev)',
+	// agathos renamed itself evidencecare
+	evidencecare: 'Agathos',
+	// visage's maker
+	'hoist technologies, inc.': 'Visage',
+	'medtech s.a.': 'Medtech',
+	'octopepper / yummypets': 'Yummypets',
+	'oko finance': 'Oko',
+	// the old site's spelling
+	'olimpe technology': 'Olimpe Technlogy',
+	provect: 'Provect AI.',
+	qra: 'QRA Corp',
+	quasardb: 'Quasar',
+	'savvy aka embeddables': 'Embeddables',
+	'shape measure': 'ShapeMeasure',
+	'solive holding': 'Solive (ex-Homeland)',
+	sonet: 'Sonet.io',
+	'sun trade travel': 'Suntrade Travel',
+	swap: 'Swap Food',
+	'trade it': 'TradeIt'
+};
+
+const unescape = (s: string) =>
 	s
-		.replace(/<[^>]+>/g, ' ')
 		.replace(/&#0?39;|&apos;|&#8217;|&#x27;/g, "'")
 		.replace(/&quot;|&#8220;|&#8221;/g, '"')
 		.replace(/&nbsp;/g, ' ')
-		.replace(/&#0?38;|&amp;/g, '&')
-		.replace(/\s+/g, ' ')
-		.trim();
+		.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+		.replace(/&#0?38;|&amp;/g, '&');
+
+const clean = (s: string) => unescape(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+// the category is comma-joined, so a label holding a comma would read as two
+const tag = (s: string) => clean(s).replace(/\s*,\s*/g, ' / ');
 
 async function fetchText(url: string): Promise<string> {
 	const resp = await fetch(url, { headers: { 'User-Agent': UA } });
@@ -60,62 +101,75 @@ async function fetchText(url: string): Promise<string> {
 	return resp.text();
 }
 
-// the companies in the grid, which is the same shape whether the page is
-// filtered or not. the page also shows a few of them again at the top as
-// highlights, and those sit outside the grid
-function listed(html: string): { slug: string; name: string }[] {
-	const grid = html.match(GRID)?.[1] ?? '';
-	return [...grid.matchAll(CARD)].map((card) => ({ slug: card[1], name: clean(card[2]) }));
+// every company a listing holds, page by page, and the count it gives
+async function listing(query: string): Promise<Map<string, string>> {
+	const url = (page: number) => `${PAGE_URL}?${query}${query ? '&' : ''}page=${page}`;
+	const first = await fetchText(url(1));
+	const count = Number(first.match(COUNT)?.[1] ?? 0);
+	const listed = new Map<string, string>();
+	const read = (html: string) => {
+		for (const [, slug, name] of html.matchAll(CARD)) {
+			if (listed.has(slug)) continue;
+			const given = clean(name);
+			const bare = given.replace(NOTE, '').trim() || given;
+			listed.set(slug, STORED_AS[bare.toLowerCase()] ?? bare);
+		}
+	};
+	read(first);
+	const perPage = listed.size;
+	const pages = perPage ? Math.min(Math.ceil(count / perPage), MAX_PAGES) : 0;
+	for (let page = 2; page <= pages; page += BATCH_SIZE) {
+		const batch = Array.from({ length: Math.min(BATCH_SIZE, pages - page + 1) }, (_, i) => page + i);
+		(await Promise.all(batch.map((n) => fetchText(url(n))))).forEach(read);
+	}
+	// a short list would make newcomers of what it missed on the next full one
+	if (listed.size < count) {
+		throw new Error(`newfund: read ${listed.size} of the ${count} companies the ${query || 'portfolio'} listing gives`);
+	}
+	return listed;
 }
 
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const page = await fetchText(PAGE_URL);
-
-	const filters = [...page.matchAll(FILTER)]
-		.filter(([, group, label]) => KEPT.includes(group) && label !== 'All')
-		.map(([, group, label, href]) => ({
-			group,
-			label: clean(label),
-			url: `${BASE_URL}${href.replace(/#.*$/, '')}`
-		}));
-	if (filters.length === 0) {
-		throw new Error('newfund: the portfolio page no longer offers its filters');
+	const listed = await listing('');
+	if (listed.size === 0) {
+		throw new Error('newfund: no companies in the portfolio grid');
 	}
+	const former = await listing('status=Former');
 
-	const labels = new Map<string, { group: string; label: string }[]>();
-	for (let at = 0; at < filters.length; at += BATCH_SIZE) {
-		const batch = filters.slice(at, at + BATCH_SIZE);
-		const pages = await Promise.all(batch.map((filter) => fetchText(filter.url)));
-		batch.forEach((filter, index) => {
-			for (const { slug } of listed(pages[index])) {
-				labels.set(slug, [...(labels.get(slug) ?? []), filter]);
-			}
-		});
-	}
-
+	const started = Date.now();
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const { slug, name } of listed(page)) {
-		if (!name || THE_FUND.test(slug) || seen.has(name.toLowerCase())) continue;
-		seen.add(name.toLowerCase());
-
-		const held = labels.get(slug) ?? [];
-		const category = KEPT.flatMap((group) =>
-			held
-				.filter((label) => label.group === group)
-				.map((label) => label.label)
-				.filter((label) => !(group === 'company_status' && DEFAULT_STATE.test(label)))
-		);
-
-		companies.push({
-			name,
-			category: category.join(', '),
-			url: `${BASE_URL}/company/${slug}`
+	const cards = [...listed].filter(([, name]) => name && !STEALTH.test(name) && !UNNAMED.test(name));
+	let read = 0;
+	for (let i = 0; i < cards.length; i += BATCH_SIZE) {
+		const batch = cards.slice(i, i + BATCH_SIZE);
+		const pages =
+			Date.now() - started < DETAIL_BUDGET_MS
+				? await Promise.all(batch.map(([slug]) => fetchText(`${PAGE_URL}/${slug}`).catch(() => '')))
+				: batch.map(() => '');
+		batch.forEach(([slug, name], j) => {
+			if (seen.has(name.toLowerCase())) return;
+			seen.add(name.toLowerCase());
+			const page = pages[j];
+			if (page) read++;
+			const site = unescape(page.match(SITE)?.[1] ?? '');
+			companies.push({
+				name,
+				category: [
+					...[...(page.match(CATEGORIES)?.[1] ?? '').matchAll(TAG)].map((m) => tag(m[1])),
+					...[...page.matchAll(COUNTRY)].map((m) => tag(m[1])),
+					former.has(slug) ? 'Exited' : ''
+				]
+					.filter((t, k, all) => t && all.indexOf(t) === k)
+					.join(', '),
+				url: site || `${PAGE_URL}/${slug}`
+			});
 		});
 	}
 
-	if (companies.length === 0) {
-		throw new Error('newfund: no companies in the portfolio grid');
+	// without the company pages every company would link its page here
+	if (read === 0) {
+		throw new Error("newfund: no company page would load");
 	}
 
 	return companies;

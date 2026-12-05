@@ -783,7 +783,7 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'monashees', name: 'Monashees', url: 'https://www.monashees.com/portfolio' },
 	{ slug: 'moneta', name: 'Moneta Ventures', url: 'https://www.moneta.vc/portfolio/' },
 	{ slug: 'moonfire', name: 'Moonfire', url: 'https://www.moonfire.com/portfolio/' },
-	{ slug: 'moonshots', name: 'Moonshots Capital', url: 'https://moonshotscapital.com/portfolios/' },
+	{ slug: 'moonshots', name: 'Moonshots Capital', url: 'https://moonshotscapital.com/portfolio/' },
 	{ slug: 'morpheus', name: 'Morpheus Ventures', url: 'https://morpheus.com/portfolio/' },
 	{ slug: 'mosaic', name: 'Mosaic Ventures', url: 'https://www.mosaicventures.com/portfolio' },
 	{ slug: 'mouro', name: 'Mouro Capital', url: 'https://www.mourocapital.com/our-portfolio/' },
