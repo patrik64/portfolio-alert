@@ -13,11 +13,18 @@ const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 // all the companies on webflow's cdn, a name, a sector and a site each. the
 // file's address is written into the script and changes with every upload,
 // so it is read from the page; the page names two editions of the file, and
-// the later wins there as here. a name's bracketed note is the company's
+// the later wins there as here. since 2026-12-05 the grid is drawn by a
+// site-wide script the page loads from a github repository through jsdelivr
+// (site-footer.js, pinned to a commit), and that script names the file, now
+// kept beside it in the repository ("data/pf-companies-v3.json", pinned to a
+// commit of its own); when the page names no file, the scripts it loads from
+// jsdelivr are read for one. a name's bracketed note is the company's
 // former name, dropped as the page drops it. the catch-all "Others" sector
 // is not kept as a tag.
 
-const FILE = /https:\/\/cdn\.prod\.website-files\.com\/[a-f0-9]+\/[a-f0-9]+_pf-companies(?:-v(\d+))?\.json/g;
+const FILE =
+	/https:\/\/(?:cdn\.prod\.website-files\.com\/[a-f0-9]+\/[a-f0-9]+_|cdn\.jsdelivr\.net\/gh\/[\w.-]+\/[\w.-]+@[\w.-]+\/(?:[\w-]+\/)*)pf-companies(?:-v(\d+))?\.json/g;
+const SCRIPT = /<script\b[^>]*\bsrc="(https:\/\/cdn\.jsdelivr\.net\/gh\/[^"]+\.js)"/g;
 const NOTE = /\s*\([^)]*\)/g;
 const UNSAID = /^(?:-|other|others|all|n\/a)$/i;
 const STEALTH = /^stealth\b/i;
@@ -57,9 +64,15 @@ function fetchText(url: string): Promise<string> {
 
 export async function scrape(): Promise<ScrapedCompany[]> {
 	const html = await fetchText(PAGE_URL);
-	const files = [...html.matchAll(FILE)].map(([url, edition]) => ({ url, edition: Number(edition ?? 1) }));
+	const named = (text: string) =>
+		[...text.matchAll(FILE)].map(([url, edition]) => ({ url, edition: Number(edition ?? 1) }));
+	let files = named(html);
 	if (files.length === 0) {
-		throw new Error('samsungnext: no portfolio file named in the page — the markup moved');
+		const scripts = [...new Set([...html.matchAll(SCRIPT)].map((m) => m[1]))];
+		files = (await Promise.all(scripts.map((url) => fetchText(url).catch(() => '')))).flatMap(named);
+	}
+	if (files.length === 0) {
+		throw new Error('samsungnext: no portfolio file named in the page or its scripts — the markup moved');
 	}
 	const { url } = files.reduce((best, file) => (file.edition > best.edition ? file : best));
 	const rows: unknown = JSON.parse((await fetchText(url)).replace(/^﻿/, ''));
