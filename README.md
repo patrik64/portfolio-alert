@@ -9,7 +9,7 @@ Built with SvelteKit 2, Svelte 5, remult and Tailwind CSS 4.
 
 ## Try
 
-live at https://portfolio-alert.com
+live at www.portfolio-alert.com
 
 ## Bluesky
 
