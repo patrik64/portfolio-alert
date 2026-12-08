@@ -16,10 +16,13 @@ const UA =
 // carrying the company's name where there is one, else the first there is,
 // cut back to the site when it points deep into it. a private equity
 // investment "realised" is one the fund is out of. a deal page that will
-// not load leaves its company linking to that page.
+// not load leaves its company linking to that page. since 2026-12-07 the
+// card no longer names its deal page in an attribute of its own; the logo's
+// link does, and a few of the newer deal pages sit outside /our-portfolio/
+// ("/Chanelle-Pharma", "/node/747").
 
 const CARD =
-	/<article\b[^>]*\babout="(\/our-portfolio\/[^"]+)"[^>]*\bdata-status="([^"]*)"[^>]*>[\s\S]*?<span class="visually-hidden">([^<]*)<\/span>/g;
+	/<article\b[^>]*\bdata-status="([^"]*)"[^>]*>(?:(?!<\/article>)[\s\S])*?<a\b[^>]*\bhref="(\/[^"]+)"[^>]*>\s*<span class="visually-hidden">([^<]*)<\/span>/g;
 // a fact on the deal page: its value, then what it is ("Fund III", "Current investment")
 const FACT = /<div class="case-study-hero__meta-item">\s*<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g;
 const EXTERNAL = /<a\b[^>]*\bhref="(https?:\/\/(?!(?:www\.)?exponentpe\.com)[^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
@@ -28,6 +31,12 @@ const EXTERNAL = /<a\b[^>]*\bhref="(https?:\/\/(?!(?:www\.)?exponentpe\.com)[^"]
 const NOT_A_SITE =
 	/linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|indd\.adobe\.com|issuu\.com|vimeo\.com/i;
 const STEALTH = /^stealth\b/i;
+
+// a company the wall now writes otherwise than it did, kept under the name it
+// was stored as, so it is not taken for new
+const STORED_AS: Record<string, string> = {
+	ethos: 'Ethos Engineering'
+};
 
 const unescape = (s: string) =>
 	s
@@ -105,8 +114,9 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 
 	const listed: { name: string; page: string; realised: boolean }[] = [];
 	const seen = new Set<string>();
-	for (const [, path, status, written] of html.matchAll(CARD)) {
-		const name = clean(written);
+	for (const [, status, path, written] of html.matchAll(CARD)) {
+		const given = clean(written);
+		const name = STORED_AS[given.toLowerCase()] ?? given;
 		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
 		listed.push({

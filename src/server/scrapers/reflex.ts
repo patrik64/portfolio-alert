@@ -17,6 +17,12 @@ const BUTTON = /<a class="button" href="([^"]*)"[^>]*>\s*Visit\s+([\s\S]*?)<\/a>
 const EXIT = /<sup>\s*Exit\s*<\/sup>/i;
 const GENERIC = /^(?:the\s+)?(?:website|site|web|homepage|page)$/i;
 const STEALTH = /^stealth\b/i;
+// openresty in front of the site answers 429 to the deployment now and then
+// (the first round of four nights in six from 2026-12-03, both rounds on
+// 2026-12-08) and the page a few minutes later; a refusal is waited out, as
+// long as it asks or twenty seconds and then forty, up to twice
+const REFUSED_MS = [20_000, 40_000];
+const MAX_WAIT_MS = 60_000;
 
 const unescape = (s: string) =>
 	s
@@ -28,8 +34,17 @@ const unescape = (s: string) =>
 
 const clean = (s: string) => unescape(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	let resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	for (const pause of REFUSED_MS) {
+		if (resp.status !== 429) break;
+		const asked = Number(resp.headers.get('retry-after')) * 1000;
+		await resp.body?.cancel();
+		await wait(asked > 0 ? Math.min(asked, MAX_WAIT_MS) : pause);
+		resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	}
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}
