@@ -4,6 +4,7 @@ title: portfolio-alert
 status: stable
 groma:
   id: portfolio-alert
+  icon: radar
 description: Finds the companies VC and PE funds newly back and publishes them
 ---
 

@@ -3,6 +3,7 @@ type: Groma Group
 title: Bluesky announcing
 groma:
   id: nightly-job-bluesky-announcing
+  color: pink
 ---
 
 ## Members

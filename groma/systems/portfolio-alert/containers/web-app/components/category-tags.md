@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/server/tags.ts
   technology: TypeScript, regular expressions
+  icon: tag
 description: Tells a category's sectors apart from stages, years, places and exits
 ---
 

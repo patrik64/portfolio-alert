@@ -5,6 +5,7 @@ description: Queries the public companies API
 status: stable
 groma:
   id: api-client
+  icon: developer
 ---
 
 A developer's script or tool that reads the public, read-only companies API at /api/v1/companies: recent newcomers in a window, or a fund's whole catalogue filtered by name, category or exit status, as JSON or a Markdown list of links.

@@ -10,6 +10,7 @@ groma:
       file: src/routes/download/+server.ts
       symbol: GET
   technology: SvelteKit endpoint
+  icon: download
 description: Development-only JSON export of every company by fund
 ---
 

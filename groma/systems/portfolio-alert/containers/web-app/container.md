@@ -6,6 +6,7 @@ groma:
   id: web-app
   parent: portfolio-alert
   technology: SvelteKit 2, Svelte 5, remult, TypeScript; deployed on Vercel
+  icon: browser
 description: Serves the pages and APIs, and runs the fund scrapers
 ---
 

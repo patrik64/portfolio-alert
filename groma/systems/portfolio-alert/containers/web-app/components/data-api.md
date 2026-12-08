@@ -15,6 +15,7 @@ groma:
       file: src/hooks.server.ts
       symbol: handle
   technology: remult, node-postgres, SvelteKit hooks
+  icon: gateway
 description: Connects remult to Postgres and serves the data under /api
 ---
 

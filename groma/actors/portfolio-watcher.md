@@ -5,6 +5,7 @@ description: Follows which companies VC and PE funds back
 status: stable
 groma:
   id: portfolio-watcher
+  icon: person
 ---
 
 Anyone keeping track of what venture capital and private equity funds invest in, such as founders, investors, analysts or journalists. They browse the web app's pages (the fund dashboard, a fund's companies, the newcomers, timeline, search and statistics) and subscribe to the RSS feed of nightly newcomer digests. They need to know which companies newly appeared in a fund's portfolio and when.

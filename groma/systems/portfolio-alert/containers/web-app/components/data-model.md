@@ -13,6 +13,7 @@ groma:
       file: src/shared/Fund.ts
       symbol: Fund
   technology: remult entities (TypeScript)
+  icon: table
 description: The Fund and Company records kept in the database
 ---
 

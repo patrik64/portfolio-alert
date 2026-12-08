@@ -3,6 +3,7 @@ type: Groma Group
 title: Fund fetching
 groma:
   id: web-app-fund-fetching
+  color: orange
 ---
 
 ## Members

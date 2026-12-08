@@ -12,6 +12,7 @@ groma:
       file: src/routes/rss.xml/+server.ts
       symbol: GET
   technology: SvelteKit endpoint, RSS 2.0
+  icon: feed
 description: Serves the nightly newcomer digests at /rss.xml
 ---
 

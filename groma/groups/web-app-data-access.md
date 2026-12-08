@@ -3,6 +3,7 @@ type: Groma Group
 title: Data access
 groma:
   id: web-app-data-access
+  color: blue
 ---
 
 ## Members

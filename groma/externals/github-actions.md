@@ -6,6 +6,7 @@ status: stable
 groma:
   id: github-actions
   technology: GitHub Actions workflow (daily-fetch.yml)
+  icon: workflow
 ---
 
 The daily-fetch workflow runs the nightly job on an ubuntu runner at 22:23 UTC. The maintainer can also start it by hand to force a refresh, announce current newcomers, or take back a Bluesky post. Runs share one concurrency group, and the workflow holds the Bluesky app password as a repository secret.

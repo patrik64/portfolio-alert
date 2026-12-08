@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/shared/ScrapeController.ts
   technology: remult BackendMethods (TypeScript)
+  icon: service
 description: Runs a fund's scrape and stores what it found
 ---
 

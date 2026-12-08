@@ -6,6 +6,7 @@ groma:
   id: nightly-job
   parent: portfolio-alert
   technology: Node.js scripts (no dependencies), run by GitHub Actions
+  icon: scheduler
 description: Refreshes every fund each night and announces the newcomers
 ---
 

@@ -5,6 +5,7 @@ description: Keeps the scrapers working and the data honest
 status: stable
 groma:
   id: maintainer
+  icon: admin
 ---
 
 The project's owner. Adds funds and repairs scrapers when a fund's site changes, runs fetches by hand against a local dev server (funds marked local, or a held flood let through with --accept), starts the nightly workflow by hand to announce or take back a Bluesky post, and fixes data with one-off scripts.

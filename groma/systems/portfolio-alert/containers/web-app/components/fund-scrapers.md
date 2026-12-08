@@ -3189,6 +3189,7 @@ groma:
       file: src/server/scrapers/zigg.ts
       symbol: scrape
   technology: TypeScript, fetch, regular expressions
+  icon: eye
 description: Reads each fund's portfolio page into a list of companies
 ---
 

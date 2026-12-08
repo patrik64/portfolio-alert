@@ -9,6 +9,7 @@ groma:
     - scanner: javascript
       file: scripts/delete-bluesky-post.mjs
   technology: Node.js script over AT Protocol XRPC (scripts/delete-bluesky-post.mjs)
+  icon: cleanup
 description: Takes back a wrong Bluesky announcement
 ---
 

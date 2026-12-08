@@ -9,6 +9,8 @@ groma:
     - scanner: javascript
       file: scripts/fetch-all.mjs
   technology: Node.js script (scripts/fetch-all.mjs)
+  icon: sync
+  color: orange
 description: Asks the web app to refresh every fund and records what each gained
 ---
 

@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/shared/funds.ts
   technology: TypeScript
+  icon: registry
 description: 'The list of tracked funds: slug, name, portfolio page and flags'
 ---
 

@@ -3,6 +3,7 @@ type: Groma Group
 title: Publishing
 groma:
   id: web-app-publishing
+  color: violet
 ---
 
 ## Members

@@ -12,6 +12,7 @@ groma:
       file: src/routes/statistics.json/+server.ts
       symbol: GET
   technology: SvelteKit endpoint, TypeScript
+  icon: chart
 description: Counts each month's newcomers for the statistics page
 ---
 

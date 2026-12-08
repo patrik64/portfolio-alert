@@ -10,6 +10,7 @@ groma:
       file: src/shared/timeline.ts
       symbol: TIMELINE_START
   technology: TypeScript
+  icon: calendar
 description: The date the record of newcomers begins
 ---
 
