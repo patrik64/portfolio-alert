@@ -36,7 +36,14 @@ const clean = (s: string) => unescape(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g
 const tag = (s: string) => clean(s).replace(/\s*,\s*/g, ' / ');
 
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	// since 2026-12-08 the domain still points at webflow, but webflow serves
+	// no site on it: https fails its handshake, and http answers 409, webflow's
+	// word for a domain no published site claims. presto.vc is a parked
+	// domain, not the fund's. nothing to be done but wait for the site to be
+	// published again, so the fund is paused and the error says why
+	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } }).catch((err) => {
+		throw new Error(`presto: webflow serves no site on the fund's domain (${err?.cause?.code ?? err})`);
+	});
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}

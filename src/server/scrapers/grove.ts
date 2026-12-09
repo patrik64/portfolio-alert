@@ -21,6 +21,14 @@ const decode = (s: string) =>
 
 export async function scrape(): Promise<ScrapedCompany[]> {
 	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	// cloudflare puts its "just a moment" challenge (403, cf-mitigated:
+	// challenge) in front of every path but robots.txt, the feeds and the rest
+	// api included, from a laptop and the deployment alike; first seen on
+	// 2026-12-08. the fund is paused, and the error says why
+	if (resp.headers.get('cf-mitigated') === 'challenge') {
+		await resp.body?.cancel();
+		throw new Error("grove: cloudflare's challenge answers every path (403)");
+	}
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}

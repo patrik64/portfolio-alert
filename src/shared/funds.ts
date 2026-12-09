@@ -549,7 +549,12 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'greylock', name: 'Greylock', url: 'https://greylock.com/portfolio/' },
 	{ slug: 'groundup', name: 'GroundUp', url: 'https://www.groundup.vc/portfolio' },
 	{ slug: 'group11', name: 'Group 11', url: 'https://group11.vc/#companies' },
-	{ slug: 'grove', name: 'Grove Ventures', url: 'https://www.grovevc.com/grove-portfolio-companies/' },
+	{
+		slug: 'grove',
+		name: 'Grove Ventures',
+		url: 'https://www.grovevc.com/grove-portfolio-companies/',
+		paused: true
+	},
 	{ slug: 'gsv', name: 'GSV Ventures', url: 'https://gsv.ventures/portfolio/' },
 	{ slug: 'gtmfund', name: 'GTMfund', url: 'https://www.gtmfund.com/portfolio/' },
 	{ slug: 'gula', name: 'Gula Tech Adventures', url: 'https://www.gula.tech/portfolio' },
@@ -921,7 +926,12 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'precursor', name: 'Precursor Ventures', url: 'https://precursorvc.com/portfolio/' },
 	{ slug: 'prelude', name: 'Prelude Ventures', url: 'https://www.preludeventures.com/portfolio' },
 	{ slug: 'presence', name: 'Presence Capital', url: 'https://www.presencecap.com/#portfolio' },
-	{ slug: 'presto', name: 'Presto Ventures', url: 'https://www.prestoventures.com/portfolio' },
+	{
+		slug: 'presto',
+		name: 'Presto Ventures',
+		url: 'https://www.prestoventures.com/portfolio',
+		paused: true
+	},
 	{ slug: 'primary', name: 'Primary Venture Partners', url: 'https://www.primary.vc/portfolio/by-investor' },
 	{ slug: 'primeimpact', name: 'Prime Impact Fund', url: 'https://www.primeimpactfund.com/portfolio' },
 	{ slug: 'primemovers', name: 'Prime Movers Lab', url: 'https://www.primemoverslab.com/portfolio/' },
@@ -1241,7 +1251,7 @@ export const FUNDS: FundInfo[] = [
 		url: 'https://truewealthvc.com/portfolio/'
 	},
 	{ slug: 'truffle', name: 'Truffle Capital', url: 'https://www.truffle.com/en/portfolio' },
-	{ slug: 'tsvc', name: 'TSVC', url: 'https://www.tsvcap.com/portfolio-new' },
+	{ slug: 'tsvc', name: 'TSVC', url: 'https://tsvcap.com/portfolio/' },
 	{ slug: 'tusk', name: 'Tusk Venture Partners', url: 'https://www.tusk.vc/portfolio' },
 	{ slug: 'twelvebelow', name: 'Twelve Below', url: 'https://www.twelvebelow.co/portfolio' },
 	{ slug: 'twentytwo', name: 'Twenty Two Ventures', url: 'https://twentytwo.vc/portfolio' },

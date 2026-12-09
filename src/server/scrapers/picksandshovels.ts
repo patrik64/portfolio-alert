@@ -1,97 +1,98 @@
+import { request } from 'node:https';
 import type { ScrapedCompany } from './types';
 
-const PAGE_URL = 'https://www.picksandshovelsvc.com/';
-const UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const BASE_URL = 'https://www.picksandshovelsvc.com';
+const PAGE_URL = `${BASE_URL}/`;
+// cloudflare in front of the site answers the deployment's fetch with a 403 and a
+// laptop's with the page, as it did on the night of 2026-12-08. shorooq's and
+// samsung next's cloudflare let the app's own name through node's https module,
+// so that is how it is asked
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
-// next.js, rendered on the server, so the portfolio is a run of cards on the
-// front page: a logo linked to the company, its name and the stage the fund
-// came in at. since the redesign of 2026-11-07 the cards sit under headings
-// for the sectors ("AI Infra & Dev Tools", "Financial Rails"), kept as tags,
-// and their classes changed, so a card is any linked panel holding a name.
-//
-// the fund marks two things beside a name and says what one of them means at
-// the top of the section — "* = angel investment". the other is written into
-// the name itself, "Skip (acq)", which is how the investment ended rather than
-// what the company is called, so both move to the category and the name stays
-// what it would be either way.
-//
-// the page carries a second run of the same cards as react's own payload, with
-// its quotes escaped, so matching an unescaped class attribute reads each
-// company once.
+// a client-rendered vite app since the next.js site went (first seen on
+// 2026-12-08): the served page keeps an empty grid, and the portfolio is
+// baked into the javascript bundle, whose filename carries a build hash and so
+// is read from the page on every scrape. the bundle lists the sectors ("AI
+// infra & dev tools", "Financial rails"), each an id and a name, and then the
+// companies, one record each: {no:`001`,name:`Mastra`,site:…,layer:`infra`,
+// stage:`Pre-seed`,angel:!1,line:…}, with acquired:!0 on one the fund has
+// seen bought. the sector, the stage, an angel investment and an acquisition
+// are kept as tags, as the old page's cards gave them.
 
-const SECTION = /<h3 class="mono-label[^"]*">([\s\S]*?)<\/h3>/;
-const CARD = /<a href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bgroup\b[^"]*">([\s\S]*?)<\/a>/g;
-const NAME = /<p class="text-body-sm font-medium text-ink\b[^"]*">([\s\S]*?)<\/p>/;
-const STAGE = /<p class="mono-label[^"]*">([^<]*)<\/p>/;
-// the mark the fund puts on a company it came into as an angel
-const ANGEL = /<span\b[^>]*>\s*\*\s*<\/span>/;
-const ACQUIRED = /\s*\(\s*acq(?:uired)?\.?\s*\)\s*$/i;
+const BUNDLE = /<script\b[^>]*\btype="module"[^>]*\bsrc="(\/assets\/[^"]+\.js)"/;
+// a string the minifier wrote in backticks or in double quotes
+const STRING = String.raw`(?:\x60([^\x60]*)\x60|"((?:[^"\\]|\\.)*)")`;
+const LAYER = new RegExp(String.raw`\{id:${STRING},name:${STRING}\}`, 'g');
+const RECORD = /\{no:[^{}]*\}/g;
+const field = (record: string, name: string) => {
+	const m = record.match(new RegExp(String.raw`[{,]${name}:${STRING}`));
+	return (m?.[1] ?? m?.[2] ?? '').replace(/\s+/g, ' ').trim();
+};
+const flag = (record: string, name: string) => new RegExp(String.raw`[{,]${name}:(?:!0|true)\b`).test(record);
+const BLOCKED = /Sorry, you have been blocked|Attention Required! \| Cloudflare/;
+const STEALTH = /^stealth\b/i;
 
-const unescape = (s: string) =>
-	s
-		.replace(/&#0?39;|&apos;|&#8217;|&#x27;/g, "'")
-		.replace(/&#0?38;|&amp;/g, '&')
-		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&nbsp;/g, ' ');
+// the category is comma-joined, so a label holding a comma would read as two
+const tag = (s: string) => s.replace(/\s*,\s*/g, ' / ');
 
-const clean = (s: string) =>
-	unescape(s.replace(/<[^>]*>/g, ''))
-		.replace(/\s+/g, ' ')
-		.trim();
-
-// the category is comma-joined, so a stage written with a comma in it would
-// read as two tags rather than one
-const tag = (s: string) => clean(s).replace(/\s*,\s*/g, ' / ');
+function fetchText(url: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const req = request(url, { headers: { 'User-Agent': UA } }, (res) => {
+			const chunks: Buffer[] = [];
+			res.on('data', (chunk: Buffer) => chunks.push(chunk));
+			res.on('error', reject);
+			res.on('end', () => {
+				const body = Buffer.concat(chunks).toString('utf8');
+				if (res.statusCode === 200) return resolve(body);
+				// the dashboard should say what it is rather than show a bare status
+				const refusal = res.headers['cf-mitigated']
+					? ", cloudflare's challenge"
+					: BLOCKED.test(body)
+						? ", cloudflare's block page"
+						: '';
+				reject(new Error(`Failed to fetch ${url}: ${res.statusCode}${refusal}`));
+			});
+		});
+		req.setTimeout(30_000, () => req.destroy(new Error(`picksandshovels: ${url} did not answer in 30 s`)));
+		req.on('error', reject);
+		req.end();
+	});
+}
 
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
-	if (!resp.ok) {
-		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
+	const bundlePath = (await fetchText(PAGE_URL)).match(BUNDLE)?.[1];
+	if (!bundlePath) {
+		throw new Error('picksandshovels: no module bundle in the page');
 	}
-	const html = await resp.text();
+	const js = await fetchText(`${BASE_URL}${bundlePath}`);
 
-	// the page split at each sector's heading: every card after a heading and
-	// before the next is that sector's, and one before the first has none
-	const parts = html.split(SECTION);
-	const cards = [...parts[0].matchAll(CARD)].map((m) => ({ sector: '', m }));
-	for (let i = 1; i < parts.length; i += 2) {
-		const sector = tag(parts[i]);
-		cards.push(...[...(parts[i + 1] ?? '').matchAll(CARD)].map((m) => ({ sector, m })));
-	}
+	const layers = new Map(
+		[...js.matchAll(LAYER)].map((m) => [m[1] ?? m[2] ?? '', tag((m[3] ?? m[4] ?? '').trim())])
+	);
 
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const { sector, m } of cards) {
-		const card = m[2];
-		const written = card.match(NAME)?.[1] ?? '';
-
-		const angel = ANGEL.test(written);
-		// the asterisk is the mark itself, not part of the name
-		const listed = clean(written).replace(/\*+$/, '').trim();
-		const acquired = ACQUIRED.test(listed);
-		const name = listed.replace(ACQUIRED, '').trim();
-		if (!name || seen.has(name.toLowerCase())) continue;
+	for (const [record] of js.matchAll(RECORD)) {
+		const name = field(record, 'name');
+		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
-
+		const site = field(record, 'site');
 		companies.push({
 			name,
 			category: [
-				sector,
-				tag(card.match(STAGE)?.[1] ?? ''),
-				angel ? 'Angel investment' : '',
-				acquired ? 'Acquired' : ''
+				layers.get(field(record, 'layer')) ?? '',
+				tag(field(record, 'stage')),
+				flag(record, 'angel') ? 'Angel investment' : '',
+				flag(record, 'acquired') ? 'Acquired' : ''
 			]
 				.filter(Boolean)
 				.join(', '),
-			url: m[1]
+			url: /^https?:\/\//i.test(site) ? site : PAGE_URL
 		});
 	}
 
 	if (companies.length === 0) {
-		throw new Error('picksandshovels: no companies on the portfolio page');
+		throw new Error("picksandshovels: no companies in the bundle — the app was rebuilt");
 	}
 
 	return companies;
