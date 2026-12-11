@@ -1,9 +1,32 @@
-import * as cheerio from 'cheerio';
+import { request } from 'node:https';
 import type { ScrapedCompany } from './types';
 
-const BASE_API = "https://www.insightpartners.com/wp-json";
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+const SITEMAP_URL = "https://www.insightpartners.com/sfcompany-sitemap.xml";
+const UA = "portfolio-alert/1.0 (+https://portfolio-alert.com)";
+
+// since the night of 2026-12-11 a security rule in front of the site answers
+// anything that asks its rest api (/wp-json/) with a 403 page saying automated
+// access is not authorized, so the list and the per-company details are no
+// longer read there. the company pages are empty shells that fill themselves
+// from that same api. what is left in the open, and what robots.txt points
+// crawlers at, is wordpress's own rss feed of the companies — ten a page, the
+// name and the fund's page for each — and the yoast sitemap of those pages.
+// so the companies now come without their sectors and their own sites, and
+// link to the fund's page instead.
+//
+// the feed is paged in the order the posts were made: hundreds of them share
+// the moment they were imported, so paging by date (the default) lets the
+// pages overlap and skip, as the api's did — 822 of 866 read on 2026-11-14.
+// in id order the 87 pages gave all 869 of the sitemap's companies.
+// (the first page answers "&paged=1" with a redirect to itself without it)
+const feedUrl = (page: number) =>
+  `https://www.insightpartners.com/feed/?post_type=sfcompany&orderby=ID&order=ASC${page > 1 ? `&paged=${page}` : ""}`;
+const BATCH_SIZE = 4;
+const MAX_PAGES = 200;
+const BLOCKED = /Request blocked by Insight Partners security controls/;
+
+const ITEM = /<item>\s*<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>\s*<link>([^<]+)<\/link>/g;
+const LOC = /<loc>(https:\/\/www\.insightpartners\.com\/portfolio\/[^<]+)<\/loc>/g;
 
 // a company renamed since it was stored is kept under the name it was stored
 // as, so it is not taken for a new company: on 2026-11-13 the site took the
@@ -62,91 +85,69 @@ const unescape = (s: string) =>
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
 
-interface CompanyPost {
-  id: number;
-  slug: string;
-  title: { rendered: string };
-}
-
-// Phase 2: Fetch company details (sector + URL) from custom API in batches
-async function fetchCompanyDetail(
-  id: number,
-): Promise<{ category: string; url: string }> {
-  try {
-    const resp = await fetch(
-      `${BASE_API}/insight/v1/get-company-content?id=${id}`,
-      { headers: { "User-Agent": UA } },
-    );
-    const raw = await resp.text();
-    // Response is double-JSON-encoded
-    const parsed = JSON.parse(JSON.parse(raw));
-    const html = parsed.content || "";
-    const $ = cheerio.load(html);
-
-    // Extract sectors from vertical links
-    const sectors: string[] = [];
-    $('a[href*="vertical="]').each((_, el) => {
-      const text = $(el).text().trim();
-      if (text && !sectors.includes(text)) sectors.push(text);
+// the body, or null for a page past the end of the feed (404)
+function fetchText(url: string): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const req = request(url, { headers: { "User-Agent": UA } }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () => {
+        const body = Buffer.concat(chunks).toString("utf8");
+        if (res.statusCode === 200) return resolve(body);
+        if (res.statusCode === 404) return resolve(null);
+        // the dashboard should say what it is rather than show a bare status
+        const refusal = BLOCKED.test(body)
+          ? ", the site's security rule"
+          : res.headers["cf-mitigated"]
+            ? ", cloudflare's challenge"
+            : "";
+        reject(new Error(`Failed to fetch ${url}: ${res.statusCode}${refusal}`));
+      });
     });
-
-    // Extract website URL from "Learn More About" link
-    const url =
-      $('a[title^="Learn More About"]').first().attr("href") || "";
-
-    return { category: sectors.join(", "), url };
-  } catch {
-    return { category: "", url: "" };
-  }
+    req.setTimeout(30_000, () => req.destroy(new Error(`insight: ${url} did not answer in 30 s`)));
+    req.on("error", reject);
+    req.end();
+  });
 }
-
-const BATCH_SIZE = 20;
 
 export async function scrape(): Promise<ScrapedCompany[]> {
-  // Phase 1: Fetch all companies via WP REST API (paginated, 100 per page)
-  const posts: CompanyPost[] = [];
-  let page = 1;
+  const sitemap = await fetchText(SITEMAP_URL);
+  if (sitemap === null) throw new Error(`insight: ${SITEMAP_URL} is gone (404)`);
+  const listed = new Set([...sitemap.matchAll(LOC)].map((m) => m[1]));
 
-  // paged in the order the posts were made: hundreds of them share the moment
-  // they were imported, so paging by date (the default) let the pages overlap
-  // and skip, a different few dozen each time — 822 of 866 read on 2026-11-14
-  while (true) {
-    const resp = await fetch(
-      `${BASE_API}/wp/v2/sfcompany?per_page=100&page=${page}&orderby=id&order=asc&_fields=id,title,slug`,
-      { headers: { "User-Agent": UA } },
-    );
-    if (resp.status === 400) break;
-
-    const data: CompanyPost[] = await resp.json();
-    if (data.length === 0) break;
-    posts.push(...data);
-    page++;
-  }
-
-  const detailMap = new Map<number, { category: string; url: string }>();
-
-  for (let i = 0; i < posts.length; i += BATCH_SIZE) {
-    const batch = posts.slice(i, i + BATCH_SIZE);
-    const results = await Promise.all(
-      batch.map(async (p) => ({
-        id: p.id,
-        detail: await fetchCompanyDetail(p.id),
-      })),
-    );
-    for (const r of results) {
-      detailMap.set(r.id, r.detail);
+  // the fund's page of each company, and its name
+  const names = new Map<string, string>();
+  let ended = false;
+  for (let page = 1; !ended && page <= MAX_PAGES; page += BATCH_SIZE) {
+    const pages = Array.from({ length: BATCH_SIZE }, (_, k) => page + k);
+    for (const feed of await Promise.all(pages.map((p) => fetchText(feedUrl(p))))) {
+      if (feed === null) {
+        ended = true;
+        continue;
+      }
+      for (const [, title, link] of feed.matchAll(ITEM)) {
+        names.set(link.trim(), unescape(title).replace(/\s+/g, " ").trim());
+      }
     }
   }
+  if (!ended) throw new Error(`insight: the feed did not end within ${MAX_PAGES} pages`);
 
-  // Build final company list
-  const companies: ScrapedCompany[] = posts.map((p) => {
-    const written = unescape(p.title.rendered).replace(/\s+/g, " ").trim();
-    return {
+  // a short read would only hide newcomers, but it says the paging has
+  // slipped again, so it fails rather than pass for the whole portfolio
+  const read = [...listed].filter((link) => names.has(link)).length;
+  if (read < listed.size * 0.95) {
+    throw new Error(`insight: the feed gave ${read} of the sitemap's ${listed.size} companies`);
+  }
+
+  const companies: ScrapedCompany[] = [];
+  for (const [link, written] of names) {
+    if (!written) continue;
+    companies.push({
       name: STORED_AS[written.toLowerCase()] ?? written,
-      category: detailMap.get(p.id)?.category || "",
-      url: detailMap.get(p.id)?.url || "",
-    };
-  });
-
+      category: "",
+      url: link,
+    });
+  }
   return companies;
 }

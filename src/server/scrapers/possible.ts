@@ -20,7 +20,9 @@ const BLOCKED = /Sorry, you have been blocked|Attention Required! \| Cloudflare/
 //
 // the new list writes some companies otherwise than the old grid did, a few
 // under the names they have taken since; each is kept under the name it was
-// stored as, so it is not taken for new.
+// stored as, so it is not taken for new. on 2026-12-11 the list grew from 96
+// rows to 125, nearly all of them holdings from 2011 to 2023 the fund had not
+// shown before.
 const STORED_AS: Record<string, string> = {
 	'auriga space': 'Auriga',
 	'buildxact us': 'Buildxact',
@@ -28,6 +30,8 @@ const STORED_AS: Record<string, string> = {
 	enveda: 'Enveda Bioscience',
 	'epoch bio': 'Epoch BioDesign',
 	fable: 'Fable Food',
+	// vectornator renamed itself linearity
+	linearity: 'Vectornator',
 	// prepo renamed itself prestocks
 	prestocks: 'prePO',
 	'rumi.ai': 'Rumi (prev. Waitroom)',
