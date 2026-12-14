@@ -1281,7 +1281,7 @@ export const FUNDS: FundInfo[] = [
 	},
 	{ slug: 'untapped', name: 'Untapped Capital', url: 'https://untapped.vc/' },
 	{ slug: 'unusual', name: 'Unusual Ventures', url: 'https://www.unusual.vc/portfolio/' },
-	{ slug: 'uppartners', name: 'UP Partners', url: 'https://up.partners/companies/' },
+	{ slug: 'uppartners', name: 'UP Partners', url: 'https://up.partners/portfolio' },
 	{ slug: 'upfront', name: 'Upfront Ventures', url: 'https://upfront.com/portfolio' },
 	{
 		slug: 'uphonest',
