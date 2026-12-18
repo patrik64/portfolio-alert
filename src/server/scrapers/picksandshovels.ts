@@ -1,7 +1,7 @@
 import { request } from 'node:https';
 import type { ScrapedCompany } from './types';
 
-const BASE_URL = 'https://www.picksandshovelsvc.com';
+const BASE_URL = 'https://picksandshovelsvc.com';
 const PAGE_URL = `${BASE_URL}/`;
 // cloudflare in front of the site answers the deployment's fetch with a 403 and a
 // laptop's with the page, as it did on the night of 2026-12-08. shorooq's and

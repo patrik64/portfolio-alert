@@ -79,6 +79,14 @@ async function get(url: string): Promise<Response> {
 
 async function pageText(url: string): Promise<string> {
 	const resp = await get(url);
+	// since 2026-12-18 cloudflare's "just a moment" challenge (403,
+	// cf-mitigated: challenge) answers every path, robots.txt, the feed and
+	// the rest api included, for a laptop as for the deployment, and the fund
+	// has no jobs board to read instead; the fund is paused until it lifts
+	if (resp.headers.get('cf-mitigated') === 'challenge') {
+		await resp.body?.cancel();
+		throw new Error("novartisvf: cloudflare's challenge answers every path (403)");
+	}
 	if (!resp.ok) {
 		throw new Error(`Failed to fetch ${url}: ${resp.status}`);
 	}

@@ -48,6 +48,16 @@ const link = (href: string | undefined) => {
 export async function scrape(): Promise<ScrapedCompany[]> {
 	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
 	if (!resp.ok) {
+		// since 2026-12-17 cloudflare turns away every path with a 403 — its
+		// "just a moment" challenge or a bare refusal, depending on who asks —
+		// robots.txt, the feed and the rest api included, for a laptop as for
+		// the deployment, without the cf-mitigated header, and the fund has no
+		// jobs board of its own to read instead; the fund is paused until it
+		// lifts
+		if (resp.status === 403 && resp.headers.get('server') === 'cloudflare') {
+			await resp.body?.cancel();
+			throw new Error('albion: cloudflare turns away every path (403)');
+		}
 		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
 	}
 	const html = await resp.text();

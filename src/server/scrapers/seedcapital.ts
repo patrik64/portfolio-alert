@@ -1,39 +1,44 @@
 import type { ScrapedCompany } from './types';
 
-const PAGE_URL = 'https://www.seedcapital.dk/our-family';
-const UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const PAGE_URL = 'https://www.seedcapital.dk/portfolio';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
-// static webflow, the whole list in the html. each row names the company —
-// twice, in a heading webflow hides and in the logo's alt text — files it under
-// a sector, and links to it.
+// static webflow, the whole list in the html, rebuilt on 2026-12-17 (the old
+// /our-family now redirects here). each company is an article naming it in a
+// heading, with a line about it, a list of details — "Vertical:",
+// "Status:", "Investment year:", "Founded:", "Founders:", "Investor:" — and a
+// "Visit website" link. the status is "Active", "Exit", "IPO" or "Legacy"
+// for the older book: the second and third are exits and are written as
+// such, the last is kept as the fund writes it. the vertical, the status and
+// the year the fund invested are kept as tags.
 //
-// a second field records how the fund's holding ended: "Exit", "IPO", or
-// "Legacy" for the older book. the first two are exits and are written as such;
-// the third is kept as the fund writes it.
-//
-// webflow leaves the unused fields in place as empty divs, so only the ones
-// with text count. the year beside them is when the fund invested, which is
-// about the fund rather than the company.
+// the new page writes a few companies otherwise than the old one did, one
+// under the name it has taken since; each is kept under the name it was
+// stored as, so it is not taken for new.
+const STORED_AS: Record<string, string> = {
+	'blackbird coffee': 'Blackbird',
+	'galecto (damora therapeutics)': 'Galecto',
+	// firmafon renamed itself relatel
+	relatel: 'Firmafon'
+};
 
-const ITEM = 'role="listitem" class="portco-item w-dyn-item"';
-const NAME = /<h3[^>]*class="text-size-h4[^"]*">([^<]*)<\/h3>/;
-const NAME_ALT = /<img alt="([^"]*)"[^>]*class="portco-logo"/;
-const CATEGORY = /fs-cmsfilter-field="category"[^>]*>([^<]*)<\/div>/g;
-const INVESTMENT = /fs-cmsfilter-field="investment"[^>]*>([^<]*)<\/div>/g;
-const SITE = /href="(https?:\/\/[^"]*)"/;
+const ARTICLE = /<article class="sc-company">([\s\S]*?)<\/article>/g;
+const NAME = /<h2 class="sc-company-name">([\s\S]*?)<\/h2>/;
+const DETAIL = /<div class="sc-company-detail"><span>([^<]*)<\/span>\s*<p[^>]*>([\s\S]*?)<\/p>/g;
+const SITE = /<a\b[^>]*\bhref="(https?:\/\/[^"]+)"[^>]*\bclass="sv-company-visit"/;
 const LEFT = /^(exit|ipo)$/i;
+const YEAR = /\b(?:19|20)\d{2}\b/;
+const STEALTH = /^stealth\b/i;
 
 const unescape = (s: string) =>
 	s
-		.replace(/&#0?39;|&apos;|&#8217;/g, "'")
-		.replace(/&amp;/g, '&')
+		.replace(/&#0?39;|&apos;|&#8217;|&#x27;/g, "'")
 		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&nbsp;/g, ' ');
+		.replace(/&nbsp;/g, ' ')
+		.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+		.replace(/&amp;/g, '&');
 
-const clean = (s: string) => unescape(s).replace(/\s+/g, ' ').trim();
+const clean = (s: string) => unescape(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 export async function scrape(): Promise<ScrapedCompany[]> {
 	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
@@ -44,26 +49,36 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const item of html.split(ITEM).slice(1)) {
-		const name = clean(item.match(NAME)?.[1] ?? item.match(NAME_ALT)?.[1] ?? '');
-		if (!name || seen.has(name)) continue;
-		seen.add(name);
+	for (const [, article] of html.matchAll(ARTICLE)) {
+		const written = clean(article.match(NAME)?.[1] ?? '');
+		const name = STORED_AS[written.toLowerCase()] ?? written;
+		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
+		seen.add(name.toLowerCase());
 
-		const sectors = [...item.matchAll(CATEGORY)].map((m) => clean(m[1])).filter(Boolean);
-		const standing = [...item.matchAll(INVESTMENT)]
-			.map((m) => clean(m[1]))
-			.filter(Boolean)
-			.map((s) => (LEFT.test(s) ? 'Exited' : s));
+		const details = new Map(
+			[...article.matchAll(DETAIL)].map(([, label, value]) => [clean(label).replace(/:$/, '').toLowerCase(), clean(value)])
+		);
+		const status = details.get('status') ?? '';
+		const year = details.get('investment year')?.match(YEAR)?.[0];
 
 		companies.push({
 			name,
-			category: [...new Set([...sectors, ...standing])].join(', '),
-			url: item.match(SITE)?.[1] ?? ''
+			category: [
+				details.get('vertical') ?? '',
+				LEFT.test(status) ? 'Exited' : /^active$/i.test(status) ? '' : status,
+				year ? `Invested ${year}` : ''
+			]
+				.filter((tag, i, all) => tag && all.indexOf(tag) === i)
+				.join(', '),
+			url: article.match(SITE)?.[1] ?? ''
 		});
 	}
 
 	if (companies.length === 0) {
 		throw new Error('seedcapital: no companies on the portfolio page');
+	}
+	if (!companies.some((company) => company.url)) {
+		throw new Error("seedcapital: the companies' website links moved");
 	}
 
 	return companies;

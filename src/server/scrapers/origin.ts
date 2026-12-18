@@ -1,87 +1,52 @@
 import type { ScrapedCompany } from './types';
 
 const PAGE_URL = 'https://www.originventures.com/portfolio';
-const UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
-// squarespace. the portfolio is a wall of logos: a company is a picture linked
-// to its own site with a line about what it does written under it, and its
-// name only inside the artwork. so the page publishes no name as text, and the
-// three places the fund does write one down are none of them complete —
+// squarespace, the wall of logos rebuilt by hand (first seen on 2026-12-18):
+// a company is a card that turns over, its logo on the front with the
+// company's name as the picture's alt text, and on the back a line about it
+// and a "Visit website" link. the old wall published no name as text, so
+// the old scraper pieced names together from logo files, captions and the
+// carousel and kept only what the company's address confirmed; the alt text
+// now names every company outright. the fund still files a company under
+// nothing — no sector, no stage, no status — so every company here is left
+// with no category. a link to a company's site can carry a campaign's
+// tracking ("?utm_source=…&gclid=…"); it is kept to the address alone.
 //
-//   the carousel above the wall, which names the eight it is featuring;
-//   the file a logo was uploaded under, which is the company's name for two
-//     thirds of them and "Untitled design (3)" for the rest;
-//   the line under the logo, which opens on the name about as often as it
-//     opens on a sentence.
-//
-// so all three are read, and none is believed on its own: a candidate becomes
-// the name only where the address the logo links to confirms it — "Tock" for
-// exploretock.com, "Veho" for shipveho.com. a line opening "Better last-mile
-// delivery experience" names nobody, and neither does a logo filed under
-// "Untitled design", so neither can put a wrong name on a company. what the
-// confirming costs is a company whose brand is not in its own address: the
-// fund's stake in Pie points at the app store rather than at a site of its
-// own, so it is left out along with the two the fund names nowhere at all.
-//
-// the fund files a company under nothing — no sector, no stage, no status, on
-// the wall or anywhere else on the page — so every company here is left with
-// no category.
+// the alt text writes a few companies otherwise than they were stored, one
+// of them misspelled; each is kept under the name it was stored as, so it is
+// not taken for new.
+const STORED_AS: Record<string, string> = {
+	controlrooms: 'Control Rooms',
+	'pattern labs': 'Pattern',
+	'r2 wireless': 'R2',
+	tovlala: 'Tovala'
+};
 
-const FIGURE = /<figure class="gallery-grid-item[\s\S]*?<\/figure>/g;
-const HREF = /<a\s[^>]*\bhref="([^"]+)"/;
-const LOGO = /\bdata-src="([^"]+)"/;
-const CAPTION = /<p class="gallery-caption-content">([\s\S]*?)<\/p>/;
-// the carousel keeps the eight it features in its section's context
-const FEATURED = /data-current-context="([^"]*userItems[^"]*)"/;
-// the fund names some logo files after the company and the word logo, run
-// together as often as not — h3xlogo. the trimmed name is only tried after the
-// whole one, so a company actually called Catalogo keeps its name
-const LOGO_WORD = /[\s_-]*logos?$/i;
-// squarespace adds a counter to a file uploaded twice
-const COUNTER = /\s*\(\d+\)$/;
+const CARD = /(?=<div class="flip-card"[\s>])/;
+const NAME = /<img\b[^>]*\bclass="flip-card-img"[^>]*\balt="([^"]*)"/;
+const SITE = /<a\b[^>]*\bhref="(https?:\/\/[^"]+)"/;
+const STEALTH = /^stealth\b/i;
 
-interface Featured {
-	userItems?: { title?: string }[];
-}
-
-const un = (s: string) =>
+const unescape = (s: string) =>
 	s
 		.replace(/&#0?39;|&apos;|&#8217;|&#x27;/g, "'")
 		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
 		.replace(/&nbsp;/g, ' ')
-		.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-		.replace(/&#0?38;|&amp;/g, '&');
+		.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+		.replace(/&amp;/g, '&');
 
-const clean = (s: string) => un(s).replace(/\s+/g, ' ').trim();
+const clean = (s: string) => unescape(s).replace(/\s+/g, ' ').trim();
 
-// a name and an address are compared on their letters and digits alone, so
-// that "Tock" can be found in exploretock.com and "Prisidio" in prisid.io
-const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-const host = (url: string) => {
+// "https://www.15five.com/demo?utm_term=…" -> "https://www.15five.com/demo"
+const bare = (url: string) => {
 	try {
-		return new URL(url).hostname.replace(/^www\./i, '');
+		const u = new URL(url);
+		return `${u.origin}${u.pathname}`;
 	} catch {
-		return '';
+		return url;
 	}
-};
-
-// the fund writes a caption as a sentence, so the name — where it opens on one
-// — is the first word or three of it
-const opening = (caption: string) => {
-	const words = caption.split(' ').filter(Boolean);
-	return [3, 2, 1]
-		.filter((n) => words.length >= n)
-		.map((n) => words.slice(0, n).join(' ').replace(/['’]s$/i, '').replace(/[,.;:]+$/, ''));
-};
-
-const fromLogo = (url: string) => {
-	const file = decodeURIComponent((url.split('/').pop() ?? '').replace(/\+/g, ' '));
-	const stem = clean(file.replace(/\.[a-z0-9]+$/i, '')).replace(COUNTER, '');
-	return [stem, stem.replace(LOGO_WORD, '')];
 };
 
 export async function scrape(): Promise<ScrapedCompany[]> {
@@ -91,50 +56,22 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 	}
 	const html = await resp.text();
 
-	// the carousel is read first, so a name the fund typed out beats one taken
-	// off a filename — its Voze over the logo's voze
-	let featured: string[] = [];
-	const context = html.match(FEATURED)?.[1];
-	if (context) {
-		try {
-			featured = ((JSON.parse(un(context)) as Featured).userItems ?? [])
-				.map((item) => clean(item.title ?? ''))
-				.filter(Boolean);
-		} catch {
-			featured = [];
-		}
-	}
-
-	const figures = html.match(FIGURE) ?? [];
-	if (figures.length === 0) {
-		throw new Error('origin: the portfolio is no longer a wall of logos');
-	}
-
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const figure of figures) {
-		const url = clean(figure.match(HREF)?.[1] ?? '');
-		const site = host(url);
-		if (!site) continue;
-
-		const caption = clean((figure.match(CAPTION)?.[1] ?? '').replace(/<[^>]+>/g, ''));
-		const candidates = [...featured, ...opening(caption), ...fromLogo(figure.match(LOGO)?.[1] ?? '')];
-
-		// the letters an address ends on are not a name: a line opening "AI"
-		// over an .ai address would otherwise be read as one
-		const ending = key(site.split('.').pop() ?? '');
-		const name = candidates.find((candidate) => {
-			const k = key(candidate);
-			return k.length > 0 && k !== ending && key(site).includes(k);
-		});
-		if (!name || seen.has(name.toLowerCase())) continue;
+	for (const card of html.split(CARD).slice(1)) {
+		const written = clean(card.match(NAME)?.[1] ?? '');
+		const name = STORED_AS[written.toLowerCase()] ?? written;
+		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
-
-		companies.push({ name, category: '', url });
+		const site = card.match(SITE)?.[1];
+		companies.push({ name, category: '', url: site ? bare(unescape(site)) : '' });
 	}
 
 	if (companies.length === 0) {
-		throw new Error('origin: no companies in the portfolio');
+		throw new Error('origin: no cards on the portfolio page');
+	}
+	if (!companies.some((company) => company.url)) {
+		throw new Error("origin: the cards' website links moved");
 	}
 
 	return companies;

@@ -19,6 +19,77 @@ const UA =
 // night, not the fetch. a note that is not an exit ("Formerly Capital Rx")
 // is not kept.
 
+// on 2026-12-17 cloudflare put its bot challenge in front of the whole site,
+// for a laptop as for the deployment; the rest api answers but holds no
+// portfolio type. while the challenge stands the fund's jobs board is read
+// instead, which getro runs on a host of its own: a page naming the board's
+// network, then getro's search, a dozen companies at a time. the board is
+// the fund's list but not its whole portfolio — about a hundred and eighty of
+// the four hundred, and a company shows only once the fund adds it — so the
+// site is asked first every run and read again as soon as it answers. the
+// board files a company under its industries and its stage, says which were
+// acquired but not which went public, and spells many names its own way;
+// those are read as stored from the site.
+const BOARD_URL = 'https://jobs.fprimecapital.com/companies';
+const GETRO_API = 'https://api.getro.com/api/v2';
+const BOARD_UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
+const BOARD_PAGES = 40;
+const PACE_MS = 150;
+const NEXT_DATA = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/;
+const BOARD_STORED_AS: Record<string, string> = {
+	'3f': '3F Labs',
+	'abk biomedical': 'ABK Biomedical, Inc.',
+	'arboretum lifesciences': 'Arboretum',
+	'arexeratx.com': 'Arexera Therapeutics',
+	'astraeus wealth tech': 'Astraeus',
+	eaglebrook: 'Eaglebrook Advisors',
+	'eleos health': 'Eleos',
+	'elucidata corporation': 'Elucidata',
+	'embark veterinary': 'Embark',
+	'ethena labs': 'Ethena',
+	flipside: 'Flipside Crypto',
+	genomics: 'Genomics Ltd',
+	'jump - advisor ai': 'Jump',
+	'lemon cash': 'Lemon',
+	'limitless labs': 'Limitless.Exchange',
+	madaket: 'Madaket Health',
+	// the company behind cyclops, at cyclops's address
+	'mythical labs': 'Cyclops',
+	'nchroma bio': 'nChromaBio',
+	papaya: 'Papaya Payments',
+	plume: 'Plume Network',
+	'prosper marketplace': 'Prosper',
+	puffer: 'Puffer Finance',
+	// simon data renamed itself simon ai
+	'simon data': 'Simon AI',
+	stride: 'Stride Health',
+	't-therapeutics ltd': 'T-Therapeutics',
+	'unison home ownership investors': 'Unison',
+	venice: 'Venice AI',
+	warmly: 'Warmly,',
+	welbehealth: 'Welbe Health',
+	'zus health': 'Zus'
+};
+// getro's stages, as the fund's tags would write them
+const STAGES: Record<string, string> = {
+	pre_seed: 'Pre-Seed',
+	seed: 'Seed',
+	series_a: 'Series A',
+	series_b: 'Series B',
+	series_c: 'Series C',
+	series_d: 'Series D',
+	series_e: 'Series E',
+	growth: 'Growth',
+	acquisition: 'Acquired'
+};
+
+interface BoardCompany {
+	name?: string;
+	domain?: string;
+	stage?: string;
+	visible_industry_tags?: string[];
+}
+
 const ITEM = /(?=<div[^>]*class="[^"]*\bportfolio_item\b(?!_))/;
 const LINK = /<a\b[^>]*\bhref="([^"]+)"[^>]*\btitle="([^"]*)"/;
 const NOTE = /class="[^"]*\bportfolio_item_nasdaq\b[^"]*"[^>]*>([\s\S]*?)<\/div>/;
@@ -73,8 +144,72 @@ interface Filter {
 	label: string;
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readBoard(): Promise<ScrapedCompany[]> {
+	const resp = await fetch(BOARD_URL, { headers: { 'User-Agent': BOARD_UA } });
+	if (!resp.ok) {
+		throw new Error(`fprime: the site is behind cloudflare's challenge and the jobs board answered ${resp.status}`);
+	}
+	const data = (await resp.text()).match(NEXT_DATA)?.[1];
+	const network = data ? (JSON.parse(data)?.props?.pageProps?.network as { id?: string | number } | undefined) : undefined;
+	if (!network?.id) {
+		throw new Error("fprime: the jobs board names no network — getro's page moved");
+	}
+
+	const found: BoardCompany[] = [];
+	let count = Infinity;
+	for (let page = 0; page < BOARD_PAGES && found.length < count; page++) {
+		if (page > 0) await wait(PACE_MS);
+		const answer = await fetch(`${GETRO_API}/collections/${network.id}/search/companies`, {
+			method: 'POST',
+			headers: { 'User-Agent': BOARD_UA, 'Content-Type': 'application/json', Accept: 'application/json' },
+			body: JSON.stringify({ hitsPerPage: 12, page, query: '', filters: '' })
+		});
+		if (!answer.ok) {
+			throw new Error(`fprime: getro's company search answered ${answer.status} on page ${page}`);
+		}
+		const { results } = (await answer.json()) as { results?: { companies?: BoardCompany[]; count?: number } };
+		const companies = results?.companies ?? [];
+		count = results?.count ?? 0;
+		if (companies.length === 0) break;
+		found.push(...companies);
+	}
+	// a part of the list must not pass for the whole
+	if (found.length === 0 || found.length < count) {
+		throw new Error(`fprime: getro's search gave ${found.length} of the ${count} companies it counts`);
+	}
+
+	const result: ScrapedCompany[] = [];
+	const seen = new Set<string>();
+	for (const company of found) {
+		const shown = clean(company.name ?? '');
+		const name = BOARD_STORED_AS[shown.toLowerCase()] ?? shown;
+		const domain = (company.domain ?? '').trim().toLowerCase().replace(/^www\./, '');
+		// the board lists the fund too, for its own openings
+		if (!name || STEALTH.test(name) || domain === 'fprimecapital.com' || seen.has(name.toLowerCase())) continue;
+		seen.add(name.toLowerCase());
+		const stage = STAGES[clean(company.stage ?? '').toLowerCase()] ?? '';
+		result.push({
+			name,
+			category: [...(company.visible_industry_tags ?? []).map(tag), stage, stage === 'Acquired' ? 'Exited' : '']
+				.filter((t, i, all) => t && all.indexOf(t) === i)
+				.join(', '),
+			url: domain ? `https://${domain}` : BOARD_URL
+		});
+	}
+	return result;
+}
+
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const html = await fetchText(PAGE_URL);
+	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
+	if (resp.headers.get('cf-mitigated') === 'challenge') {
+		return readBoard();
+	}
+	if (!resp.ok) {
+		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
+	}
+	const html = await resp.text();
 	const companies = listed(html);
 	if (companies.length === 0) {
 		throw new Error('fprime: no companies on the portfolio page');

@@ -1,6 +1,8 @@
 import type { ScrapedCompany } from './types';
 
-const BASE_URL = "https://www.pointnine.com/companies";
+// the full list moved here on 2026-12-17; /companies is now twelve
+// "spotlight" stories with no pager
+const BASE_URL = "https://www.pointnine.com/all-companies";
 const MAX_PAGES = 40;
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -56,7 +58,8 @@ export async function scrape(): Promise<ScrapedCompany[]> {
     const cards = html.split(CARD_MARKER).slice(1);
     for (const card of cards.map((c) => c.slice(0, 2500))) {
       const name = text(card.match(/sort="name">([^<]+)</)?.[1] ?? "");
-      if (!name || seen.has(name)) continue;
+      // a company not yet announced is listed as "Stealth", with no link
+      if (!name || /^stealth\b/i.test(name) || seen.has(name)) continue;
       seen.add(name);
 
       // the icon sitting right before the founding year names the stage the
