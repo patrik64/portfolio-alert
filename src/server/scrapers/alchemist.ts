@@ -55,7 +55,14 @@ export async function scrape(): Promise<ScrapedCompany[]> {
   const first = await fetchPage(1);
   const available = Number(first.meta?.results?.available ?? 0);
   if (!first.data?.length) {
-    throw new Error("alchemist: the vault returned no companies");
+    // since 2026-12-18 the vault answers every visitor with an empty list, and its
+    // company profiles with a page asking for a vault account (410)
+    const gate = await fetch(`${VAULT_URL}/companies/public/`, { headers: { "User-Agent": UA } });
+    throw new Error(
+      gate.status === 410
+        ? "alchemist: the vault shows its companies only to signed-in members (410)"
+        : "alchemist: the vault returned no companies",
+    );
   }
 
   const pages: Payload[] = [first];

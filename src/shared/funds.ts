@@ -79,7 +79,12 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'aix', name: 'AIX Ventures', url: 'https://www.aixventures.com/portfolio' },
 	{ slug: 'alaya', name: 'Alaya Capital', url: 'https://alaya-capital.com/portfolio/' },
 	{ slug: 'albion', name: 'AlbionVC', url: 'https://albion.vc/companies/', paused: true },
-	{ slug: 'alchemist', name: 'Alchemist Accelerator', url: 'https://www.alchemist.vc/portfolio' },
+	{
+		slug: 'alchemist',
+		name: 'Alchemist Accelerator',
+		url: 'https://www.alchemist.vc/portfolio',
+		paused: true
+	},
 	{ slug: 'aleph', name: 'Aleph', url: 'https://www.aleph.vc/companies' },
 	{ slug: 'alix', name: 'Alix Ventures', url: 'https://www.alix.vc/portfolio-1' },
 	{ slug: 'allegis', name: 'Allegis Capital', url: 'https://www.allegiscyber.com/portfolio' },
@@ -605,11 +610,6 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'inertia', name: 'Inertia', url: 'https://inertia.vc/portfolio' },
 	{ slug: 'inflecthealth', name: 'Inflect Health', url: 'https://www.inflect.health/capital' },
 	{ slug: 'initialized', name: 'Initialized Capital', url: 'https://initialized.com/portfolio' },
-	{
-		slug: 'innogest',
-		name: 'Innogest Capital',
-		url: 'https://www.innogestcapital.com/healthcare/portfolio-healthcare/'
-	},
 	{ slug: 'innospark', name: 'Innospark Ventures', url: 'https://innospark.vc/portfolio/' },
 	{
 		slug: 'innovatingcapital',
@@ -857,6 +857,8 @@ export const FUNDS: FundInfo[] = [
 	{ slug: 'operator', name: 'Operator Partners', url: 'https://www.operatorpartners.com/portfolio' },
 	{ slug: 'orbimed', name: 'OrbiMed', url: 'https://www.orbimed.com/portfolio/' },
 	{ slug: 'origin', name: 'Origin Ventures', url: 'https://www.originventures.com/portfolio' },
+	// innogest capital until it became origine sgr; the slug stays, as the companies are filed under it
+	{ slug: 'innogest', name: 'Origine SGR', url: 'https://www.originesgr.com/en/portfolio/' },
 	{ slug: 'origins', name: 'Origins', url: 'https://www.origins.fund/portfolio' },
 	{ slug: 'oss', name: 'OSS Capital', url: 'https://oss.capital/portfolio/' },
 	{ slug: 'otb', name: 'OTB Ventures', url: 'https://otb.vc/portfolio/' },
