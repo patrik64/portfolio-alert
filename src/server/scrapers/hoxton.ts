@@ -32,6 +32,18 @@ const OUT = /^(?:acquired|ipo|divested|acquihired|exited)\b/i;
 const TICKER = /^[A-Z]{2,8}:\s?[A-Z.]{1,6}$/;
 const STEALTH = /^stealth\b/i;
 
+// the fund went over its wall on the night of 2026-12-22, writing some companies
+// otherwise and others under the names they have taken since; each is kept under
+// the name it was stored as, so it is not taken for new
+const STORED_AS: Record<string, string> = {
+	'ai-6': 'Beyond Risk',
+	druid: 'DruidAI',
+	eqqu: 'Smartline',
+	malted: 'Malted AI',
+	// the fund's own slip, since put right
+	'valink therapeutics': 'Valink Therapuetics'
+};
+
 interface Term {
 	id?: number;
 	name?: string;
@@ -125,7 +137,8 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 	const seen = new Set<string>();
 	for (const [slug, card] of cards) {
 		const entry = entries.get(slug);
-		const name = card.name || clean(entry?.title?.rendered ?? '');
+		const listed = card.name || clean(entry?.title?.rendered ?? '');
+		const name = STORED_AS[listed.toLowerCase()] ?? listed;
 		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
 
