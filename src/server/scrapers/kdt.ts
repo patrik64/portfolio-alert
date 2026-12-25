@@ -1,62 +1,91 @@
 import type { ScrapedCompany } from './types';
 
-const PAGE_URL = 'https://www.kdtvc.com/portfolio';
-const UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const BASE_URL = 'https://www.kdtvc.com';
+const PAGE_URL = `${BASE_URL}/portfolio`;
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
-// next.js, the whole table server-rendered. every row is a link to the
-// company's own address whose aria-label says everything in one breath:
-// "Abridge — Generative AI for clinical conversations, Digital Health,
-// Series D (opens in a new tab)". the label is read from the back — the
-// last piece is the stage, the one before it the sector, and the name stands
-// before the dash — so a description with its own commas stays whole. the
-// class names carry build hashes, so only their stable prefix is matched.
+// rebuilt in december 2026 as an app drawn in the browser. the page itself holds
+// only a bare list for readers without scripts, names and a line about each; the
+// site's one script carries the whole table, as json written into it at build
+// time: a company's name, sector ("Therapeutics"), stage ("Series A", "Acquired",
+// "IPO") and site, which the ones that are gone do without. the script's name
+// carries a build hash, so it is looked up on the page.
 
-const ROW = /<a class="PortfolioTable_row[^"]*" href="(https?:\/\/[^"]+)"[^>]*aria-label="([^"]+?)\s*\(opens in a new tab\)"/g;
+const SCRIPT = /<script\b[^>]*\bsrc="(\/js\/[^"]+\.js)"/;
+// the script lists companies again further on, for the job board and the map;
+// the portfolio is the first
+const TABLE = /"companies"\s*:\s*(?=\[)/;
+// the job board gives a site for some the portfolio leaves without one
+const JOB_BOARD_SITE = /"name"\s*:\s*"([^"]+)",\s*"companyUrl"\s*:\s*"(https?:[^"]+)"/g;
 
-const unescape = (s: string) =>
-	s
-		.replace(/&#0?39;|&apos;|&#x27;|&#8217;/g, "'")
-		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&nbsp;/g, ' ')
-		.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-		.replace(/&#0?38;|&amp;/g, '&');
+interface Row {
+	name?: string;
+	sector?: string;
+	stage?: string;
+	website?: string;
+}
 
-const clean = (s: string) => unescape(s).replace(/\s+/g, ' ').trim();
+const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+// the category is comma-joined, so a label holding a comma would read as two
+const tag = (s: string) => clean(s).replace(/\s*,\s*/g, ' / ');
+
+async function fetchText(url: string): Promise<string> {
+	const resp = await fetch(url, { headers: { 'User-Agent': UA } });
+	if (!resp.ok) {
+		throw new Error(`Failed to fetch ${url}: ${resp.status}`);
+	}
+	return resp.text();
+}
+
+// the array opening at `from`, up to the bracket that closes it
+function arrayAt(source: string, from: number): string {
+	let depth = 0;
+	let quoted = false;
+	for (let i = from; i < source.length; i++) {
+		const c = source[i];
+		if (quoted) {
+			if (c === '\\') i++;
+			else if (c === '"') quoted = false;
+		} else if (c === '"') quoted = true;
+		else if (c === '[') depth++;
+		else if (c === ']' && --depth === 0) return source.slice(from, i + 1);
+	}
+	return '';
+}
 
 export async function scrape(): Promise<ScrapedCompany[]> {
-	const resp = await fetch(PAGE_URL, { headers: { 'User-Agent': UA } });
-	if (!resp.ok) {
-		throw new Error(`Failed to fetch ${PAGE_URL}: ${resp.status}`);
+	const path = (await fetchText(PAGE_URL)).match(SCRIPT)?.[1];
+	if (!path) {
+		throw new Error('kdt: the page names no script to read the portfolio from');
 	}
-	const html = await resp.text();
+	const script = await fetchText(`${BASE_URL}${path}`);
+	const table = script.match(TABLE);
+	const rows = table ? arrayAt(script, table.index! + table[0].length) : '';
+	if (!rows) {
+		throw new Error("kdt: no portfolio table in the site's script");
+	}
+
+	const sites = new Map([...script.matchAll(JOB_BOARD_SITE)].map(([, name, site]) => [clean(name), site]));
 
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const [, site, label] of html.matchAll(ROW)) {
-		const text = clean(label);
-		const dash = text.indexOf(' — ');
-		const name = dash > 0 ? text.slice(0, dash) : text;
+	for (const row of JSON.parse(rows) as Row[]) {
+		const name = clean(row.name ?? '');
 		if (!name || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
-
-		const parts = text
-			.slice(dash > 0 ? dash + 3 : name.length)
-			.split(',')
-			.map((p) => p.trim());
-		// the stage and sector close the label; whatever precedes them is the
-		// description and stays out of the category
 		companies.push({
 			name,
-			category: parts.slice(-2).filter(Boolean).join(', '),
-			url: site
+			category: [tag(row.sector ?? ''), tag(row.stage ?? '')].filter(Boolean).join(', '),
+			url: /^https?:\/\//i.test(row.website ?? '') ? row.website!.trim() : (sites.get(name) ?? '')
 		});
 	}
 
 	if (companies.length === 0) {
 		throw new Error('kdt: no companies in the portfolio table');
+	}
+	if (!companies.some((c) => c.category)) {
+		throw new Error("kdt: the table's sectors and stages moved");
 	}
 
 	return companies;

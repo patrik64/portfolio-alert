@@ -1,19 +1,21 @@
 import type { ScrapedCompany } from './types';
 
 const PAGE_URL = 'https://intelligencevc.com/portfolio/';
-const UA =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const UA = 'portfolio-alert/1.0 (+https://portfolio-alert.com)';
 
-// a hand-made page, all of it written out: a card per company, linking its
-// site, with its name, the field it works in ("Diagnostics") and how the fund
-// came to it — "Direct Investment", "IV Accelerator" or both. the field and the
-// badges are kept as tags. nothing marks an exit.
+// a hand-made page, rebuilt in december 2026, all of it written out: a tile per
+// company, linking its site, with the field it works in ("Diagnostics"), how the
+// fund came to it — "Venture Capital" or "IV Accelerator" — a line about it, and
+// its name only as the alt text of its logo. the field and the way in are kept as
+// tags. nothing marks an exit. the first tile is the empty one the page's filters
+// are drawn from, with "{{ c.name }}" for a name, and is left out.
 
-const CARD = /(?=<[a-z]+\b[^>]*\bclass="portfolio-item\b)/;
+const CARD = /<a class="tile"[^>]*>[\s\S]*?<\/a>/g;
 const SITE = /^<a\b[^>]*\bhref="(https?:\/\/[^"]+)"/;
-const NAME = /<div class="p-co-name">([\s\S]*?)<\/div>/;
-const FIELD = /<div class="p-co-type">([\s\S]*?)<\/div>/;
-const BADGE = /<span class="p-co-badge\b[^"]*">([\s\S]*?)<\/span>/g;
+const NAME = /<img\b[^>]*\balt="([^"]*)"/;
+// the tile's top line: the field, then the way in
+const TOP = /<span\b[^>]*><span>([^<]*)<\/span><span>([^<]*)<\/span><\/span>/;
+const TEMPLATE = /\{\{/;
 const STEALTH = /^stealth\b/i;
 
 const unescape = (s: string) =>
@@ -40,13 +42,14 @@ export async function scrape(): Promise<ScrapedCompany[]> {
 
 	const companies: ScrapedCompany[] = [];
 	const seen = new Set<string>();
-	for (const card of html.split(CARD).slice(1)) {
+	for (const [card] of html.matchAll(CARD)) {
 		const name = clean(card.match(NAME)?.[1] ?? '');
-		if (!name || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
+		if (!name || TEMPLATE.test(name) || STEALTH.test(name) || seen.has(name.toLowerCase())) continue;
 		seen.add(name.toLowerCase());
+		const top = card.match(TOP);
 		companies.push({
 			name,
-			category: [tag(card.match(FIELD)?.[1] ?? ''), ...[...card.matchAll(BADGE)].map(([, badge]) => tag(badge))]
+			category: [tag(top?.[1] ?? ''), tag(top?.[2] ?? '')]
 				.filter((t, i, all) => t && all.indexOf(t) === i)
 				.join(', '),
 			url: card.match(SITE)?.[1] ?? ''
